@@ -23,6 +23,7 @@ import { temArquivo, VERSAO_COMPLETA, MENSAGEM_SO_NA_VERSAO_COMPLETA } from '../
 import { assinaturaEstaAtiva, MENSAGEM_ASSINATURA_INATIVA } from '../services/assinatura';
 import { papel, tinta, salvia } from '../theme';
 import { LARGURA_MAXIMA_WEB, LARGURA_MENU_WEB, estilosSemEscala } from './larguraMaxima';
+import { podeInstalar, aoMudarConvite, instalar } from './instalarNoComputador';
 
 const TOPO = [
   { id: 'inicio', icon: 'home-outline', label: 'Início', screen: 'Home' },
@@ -79,6 +80,9 @@ export default function CascaComputador({ children }) {
   const { session, sairLocalmente } = useAuth();
   const [rota, setRota] = useState(null);
   const [perfil, setPerfil] = useState(null);
+  const [instalavel, setInstalavel] = useState(podeInstalar());
+
+  useEffect(() => aoMudarConvite(() => setInstalavel(podeInstalar())), []);
 
   useEffect(() => {
     const atualizar = () => setRota(rotaAtual());
@@ -155,6 +159,16 @@ export default function CascaComputador({ children }) {
         </ScrollView>
 
         <View style={s.pe}>
+          {instalavel ? (
+            <Pressable
+              onPress={instalar}
+              accessibilityRole="button"
+              style={({ hovered }) => [s.instalar, hovered && s.instalarHover]}
+            >
+              <Ionicons name="download-outline" size={16} color={salvia.funda} />
+              <Text style={s.instalarTxt}>Instalar no computador</Text>
+            </Pressable>
+          ) : null}
           <Pressable
             onPress={() => abrir({ screen: 'UserProfile' })}
             accessibilityRole="link"
@@ -226,6 +240,12 @@ const s = estilosSemEscala({
   avatarTxt: { color: '#FFFFFF', fontWeight: '600', fontSize: 12 },
   perfilNome: { fontSize: 14, fontWeight: '600', color: tinta.t900 },
   perfilSub: { fontSize: 12, color: tinta.t500 },
+  instalar: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, height: 34, paddingHorizontal: 12,
+    borderRadius: 8, backgroundColor: salvia.veu, marginBottom: 6, cursor: 'pointer',
+  },
+  instalarHover: { backgroundColor: '#D6E9DF' },
+  instalarTxt: { fontSize: 13, fontWeight: '600', color: salvia.funda },
   sair: {
     flexDirection: 'row', alignItems: 'center', gap: 8, height: 32,
     paddingHorizontal: 12, borderRadius: 8, cursor: 'pointer',

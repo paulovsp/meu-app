@@ -1,9 +1,9 @@
 [inicio] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
 [inicio] console: Failed to load resource: net::ERR_FAILED
 [inicio] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
-[Afazeres] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
-[Afazeres] console: Failed to load resource: net::ERR_FAILED
-[Afazeres] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Agenda] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Agenda] console: Failed to load resource: net::ERR_FAILED
+[Agenda] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
 [Afazeres] clique: locator.click: Timeout 8000ms exceeded.
 Call log:
   - waiting for getByText('Afazeres', { exact: true }).first()

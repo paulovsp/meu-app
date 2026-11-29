@@ -1,9 +1,9 @@
 [inicio] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
 [inicio] console: Failed to load resource: net::ERR_FAILED
 [inicio] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
-[Agenda] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
-[Agenda] console: Failed to load resource: net::ERR_FAILED
-[Agenda] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Afazeres] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Afazeres] console: Failed to load resource: net::ERR_FAILED
+[Afazeres] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
 [Afazeres] clique: locator.click: Timeout 8000ms exceeded.
 Call log:
   - waiting for getByText('Afazeres', { exact: true }).first()
@@ -31,12 +31,80 @@ Call log:
      - retrying click action
        - waiting 500ms
 
+[Cursos] a página ficou em branco (about:blank); entrando de novo
+[Cursos] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Cursos] console: Failed to load resource: net::ERR_FAILED
+[Cursos] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
 [Cursos] botão não encontrado
-[Clientes] botão não encontrado
-[Relatórios] botão não encontrado
+[Relatórios] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Relatórios] console: Failed to load resource: net::ERR_FAILED
+[Relatórios] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Relatórios] clique: locator.click: Timeout 8000ms exceeded.
+Call log:
+  - waiting for getByLabel('Relatórios').first()
+    - locator resolved to <div tabindex="0" aria-label="Relatórios" class="css-g5y9jx r-1i6wzkk r-lrvibr r-1loqt21 r-1otgn73 r-168ziuc r-joe2mb r-10jnvle r-rs99b7 r-pnrdis r-zhp00w">…</div>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <div tabindex="0" class="css-g5y9jx r-1loqt21 r-1otgn73 r-1awozwy r-7ivbj r-13awgt0 r-1777fci r-d23pfw">…</div> from <div data-testid="alerta-web" class="css-g5y9jx r-1p0dtai r-1d2f490 r-1xcajam r-zchlnj r-ipm5af r-x9k0a1">…</div> subtree intercepts pointer events
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <div tabindex="0" class="css-g5y9jx r-1loqt21 r-1otgn73 r-1awozwy r-7ivbj r-13awgt0 r-1777fci r-d23pfw">…</div> from <div data-testid="alerta-web" class="css-g5y9jx r-1p0dtai r-1d2f490 r-1xcajam r-zchlnj r-ipm5af r-x9k0a1">…</div> subtree intercepts pointer events
+    - retrying click action
+      - waiting 100ms
+    15 × waiting for element to be visible, enabled and stable
+       - element is visible, enabled and stable
+       - scrolling into view if needed
+       - done scrolling
+       - <div tabindex="0" class="css-g5y9jx r-1loqt21 r-1otgn73 r-1awozwy r-7ivbj r-13awgt0 r-1777fci r-d23pfw">…</div> from <div data-testid="alerta-web" class="css-g5y9jx r-1p0dtai r-1d2f490 r-1xcajam r-zchlnj r-ipm5af r-x9k0a1">…</div> subtree intercepts pointer events
+     - retrying click action
+       - waiting 500ms
+
+[Busca Dr.Sig] a página ficou em branco (about:blank); entrando de novo
+[Busca Dr.Sig] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Busca Dr.Sig] console: Failed to load resource: net::ERR_FAILED
+[Busca Dr.Sig] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
 [Busca Dr.Sig] botão não encontrado
 [Novo registro] botão não encontrado
-[Entradas] botão não encontrado
-[Saídas] botão não encontrado
+[Saídas] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Saídas] console: Failed to load resource: net::ERR_FAILED
+[Saídas] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Saídas] clique: locator.click: Timeout 8000ms exceeded.
+Call log:
+  - waiting for getByLabel('Saídas').first()
+    - locator resolved to <div tabindex="0" aria-label="Resultado de Resultado de novembro: entradas R$ 3.879,93, saídas R$ 0,00, resultado R$ 3.879,93" class="css-g5y9jx r-1i6wzkk r-lrvibr r-1loqt21 r-1otgn73 r-1awozwy r-168ziuc r-1lbqedw r-t23y2h r-rs99b7 r-17qk5pk r-18u37iz r-1wtj0ep r-1ifxtd0 r-bhtmuz r-1a1dyw r-11f147o r-gu64tb">…</div>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <div tabindex="0" class="css-g5y9jx r-1loqt21 r-1otgn73 r-1awozwy r-7ivbj r-13awgt0 r-1777fci r-d23pfw">…</div> from <div data-testid="alerta-web" class="css-g5y9jx r-1p0dtai r-1d2f490 r-1xcajam r-zchlnj r-ipm5af r-x9k0a1">…</div> subtree intercepts pointer events
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <div tabindex="0" class="css-g5y9jx r-1loqt21 r-1otgn73 r-1awozwy r-7ivbj r-13awgt0 r-1777fci r-d23pfw">…</div> from <div data-testid="alerta-web" class="css-g5y9jx r-1p0dtai r-1d2f490 r-1xcajam r-zchlnj r-ipm5af r-x9k0a1">…</div> subtree intercepts pointer events
+    - retrying click action
+      - waiting 100ms
+    15 × waiting for element to be visible, enabled and stable
+       - element is visible, enabled and stable
+       - scrolling into view if needed
+       - done scrolling
+       - <div tabindex="0" class="css-g5y9jx r-1loqt21 r-1otgn73 r-1awozwy r-7ivbj r-13awgt0 r-1777fci r-d23pfw">…</div> from <div data-testid="alerta-web" class="css-g5y9jx r-1p0dtai r-1d2f490 r-1xcajam r-zchlnj r-ipm5af r-x9k0a1">…</div> subtree intercepts pointer events
+     - retrying click action
+       - waiting 500ms
+
+[Cobrança] a página ficou em branco (about:blank); entrando de novo
+[Cobrança] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Cobrança] console: Failed to load resource: net::ERR_FAILED
+[Cobrança] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
 [Cobrança] botão não encontrado
 [Fiscal] botão não encontrado

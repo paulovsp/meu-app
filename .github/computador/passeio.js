@@ -37,11 +37,11 @@ const TELAS = [
   // Fecha janelas de confirmação abertas (Esc = Cancelar/Fechar).
   const limpar = async () => {
     const camada = pagina.locator('[data-testid="alerta-web"]');
-    for (let i = 0; i < 25 && (await camada.count()); i++) {
+    for (let i = 0; i < 150 && (await camada.count()); i++) {
       const texto = (await camada.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160);
-      console.log(`  (fechando: ${texto})`);
+      if (i % 20 === 0) console.log(`  (fechando ${i}: ${texto})`);
       await pagina.keyboard.press('Escape');
-      await espera(400);
+      await espera(150);
       if (await camada.count()) {
         const fechar = camada.getByText(/^(Fechar|Cancelar|OK|Agora não|Depois|Não)$/).first();
         if (!(await fechar.count())) { erros.push(`[${telaAtual}] janela sem botão de fechar: ${texto}`); break; }

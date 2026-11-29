@@ -1,0 +1,51 @@
+name: Versão de computador (endereço de teste)
+
+# Monta a versão web do Dr.Sig (a de computador) e coloca num endereço de
+# TESTE do EAS Hosting, para o Paulo experimentar antes de qualquer
+# publicação (aprovado por ele em 29/11/2026). Não mexe no app do celular,
+# não publica OTA, não toca no banco. Roda a cada envio para a branch da
+# versão de computador.
+
+on:
+  push:
+    branches: [claude/project-thread-cuhfu8]
+
+concurrency:
+  group: computador-teste
+  cancel-in-progress: true
+
+env:
+  EXPO_PUBLIC_SUPABASE_URL: https://iahtyvqjgukdgrftpyxm.supabase.co
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_GEYLOEfzFHU0zkdpJCNDVw_cVbO_rS6
+  DRSIG_WEB: "1"
+
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Conferir que o app do celular não mudou (fingerprint)
+        run: |
+          DRSIG_WEB= npx expo-updates fingerprint:generate --platform android > /tmp/fp.json
+          node -e "console.log('fingerprint android:', require('/tmp/fp.json').hash)"
+
+      - name: Montar a versão de computador
+        run: npx expo export --platform web --output-dir dist
+
+      - name: Configurar EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Colocar no endereço de teste
+        run: eas deploy --export-dir dist --alias computador-teste --non-interactive

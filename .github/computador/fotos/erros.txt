@@ -1,9 +1,6 @@
 [inicio] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
 [inicio] console: Failed to load resource: net::ERR_FAILED
 [inicio] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
-[aviso] OK não clicável: locator.click: Timeout 8000ms exceeded.
-[aviso] OK não clicável: locator.click: Timeout 8000ms exceeded.
-[aviso] OK não clicável: locator.click: Timeout 8000ms exceeded.
 [Agenda] botão não encontrado
 [Afazeres] botão não encontrado
 [Cursos] botão não encontrado

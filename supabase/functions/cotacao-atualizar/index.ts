@@ -24,10 +24,19 @@ const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 // tabela de linhas inventadas só porque o campo aceita texto.
 const MOEDAS = ['USD', 'EUR', 'GBP', 'ARS', 'CHF', 'CAD', 'AUD', 'JPY'];
 
+// A versão de computador (navegador) chama esta função de outro endereço;
+// sem estes cabeçalhos o navegador recusa a resposta. A proteção continua
+// sendo o token da sessão (Authorization), conferido abaixo.
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...CORS, 'Content-Type': 'application/json' },
   });
 }
 
@@ -37,6 +46,7 @@ function ddmmaaaa(d: Date) {
 }
 
 Deno.serve(servir('cotacao-atualizar', async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'Método não permitido.' }, 405);
 
   try {

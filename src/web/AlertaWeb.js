@@ -7,6 +7,7 @@
 // janela, desenhada no mesmo visual do app. No celular nada muda: a troca
 // só acontece quando Platform.OS === 'web'.
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { papel, salvia, semantica, sombra, tinta } from '../theme';
 
@@ -67,10 +68,11 @@ export function AlertaWebHost() {
   if (!atual) return null;
   const empilhar = atual.botoes.length > 2;
 
-  // Não usa <Modal>: no navegador, um Modal aberto depois (um guia, um
-  // aviso de férias) ficaria por cima da janela e bloquearia o clique no
-  // botão. Uma camada fixa com zIndex alto fica sempre na frente.
-  return (
+  // Não usa <Modal>: no navegador, um Modal aberto antes ou depois (o guia
+  // da demonstração, o aviso de férias) ficava por cima da janela e
+  // bloqueava o clique no botão. A janela vai direto para o fim da página
+  // (portal no <body>), numa camada fixa com zIndex alto: sempre na frente.
+  return createPortal(
     <View style={s.camada}>
       <Pressable style={s.fundo} onPress={cancelar}>
         <Pressable style={s.caixa} onPress={() => {}}>
@@ -106,7 +108,8 @@ export function AlertaWebHost() {
           </View>
         </Pressable>
       </Pressable>
-    </View>
+    </View>,
+    document.body
   );
 }
 

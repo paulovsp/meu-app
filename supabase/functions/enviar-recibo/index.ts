@@ -37,10 +37,19 @@ const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')!;
 // arquivo qualquer em nome do Dr.Sig.
 const TAMANHO_MAXIMO_PDF_BASE64 = 2 * 1024 * 1024;
 
+// A versão de computador (navegador) chama esta função de outro endereço;
+// sem estes cabeçalhos o navegador recusa a resposta. A proteção continua
+// sendo o token da sessão (Authorization), conferido abaixo.
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...CORS, 'Content-Type': 'application/json' },
   });
 }
 
@@ -66,6 +75,7 @@ async function enviarEmail({ to, subject, titulo, html, pdfBase64, rodape }: {
 }
 
 Deno.serve(servir('enviar-recibo', async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'Método não permitido.' }, 405);
 
   try {

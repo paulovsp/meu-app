@@ -57,7 +57,7 @@ jobs:
         if: ${{ always() }}
         run: |
           npm install --no-save --no-audit --no-fund playwright@1
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium > /dev/null
           npx --yes serve@14 -s dist -l 8080 &
           sleep 3
           node .github/computador/passeio.js http://localhost:8080 passeio

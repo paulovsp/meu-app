@@ -25,14 +25,24 @@ const DEEPSEEK_MODEL = 'deepseek-v4-flash';
 // Dr.Sig, impossibilitando distinguir a origem real do gasto no log).
 const TIPOS_VALIDOS = new Set(['relatorio', 'busca']);
 
+// A versão de computador (navegador) chama esta função de outro endereço;
+// sem estes cabeçalhos o navegador recusa a resposta. A proteção continua
+// sendo o token da sessão (Authorization), conferido abaixo.
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...CORS, 'Content-Type': 'application/json' },
   });
 }
 
 Deno.serve(servir('ia-busca', async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') {
     return json({ error: 'Método não permitido.' }, 405);
   }

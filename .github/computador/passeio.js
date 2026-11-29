@@ -51,6 +51,11 @@ const TELAS = [
     }
   }
 
+  // O guia da demonstração (folha embaixo) — "Agora não".
+  const agoraNao = pagina.getByText('Agora não', { exact: true });
+  if (await agoraNao.count()) { await agoraNao.first().click().catch((e) => erros.push(`[guia] ${e.message.split('\n')[0]}`)); await espera(1000); }
+  await foto('inicio-livre');
+
   for (const grupo of TELAS) {
     telaAtual = grupo.modo;
     await pagina.getByText(grupo.modo, { exact: true }).first().click().catch(() => {});

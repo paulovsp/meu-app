@@ -49,3 +49,19 @@ jobs:
 
       - name: Colocar no endereço de teste
         run: eas deploy --export-dir dist --alias computador-teste --non-interactive
+
+      - name: Passeio pelas telas com a conta de demonstração
+        if: ${{ always() }}
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+          npx --yes serve@14 -s dist -l 8080 &
+          sleep 3
+          node .github/computador/passeio.js http://localhost:8080 passeio
+
+      - name: Guardar as fotos do passeio
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: passeio
+          path: passeio/

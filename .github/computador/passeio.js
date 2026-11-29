@@ -1,0 +1,75 @@
+// Passeio automático pela versão de computador com a conta de demonstração.
+// Roda no GitHub (que alcança o servidor do Dr.Sig), tira uma foto de cada
+// tela e anota erros. Só lê: a conta de demonstração não grava nada.
+//
+//   node .github/computador/passeio.js http://localhost:8080 saida/
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+
+const [, , ENDERECO = 'http://localhost:8080', SAIDA = 'passeio'] = process.argv;
+fs.mkdirSync(SAIDA, { recursive: true });
+
+const TELAS = [
+  { modo: 'Início', itens: ['Agenda', 'Afazeres', 'Cursos'] },
+  { modo: 'Clínica', itens: ['Clientes', 'Relatórios', 'Busca Dr.Sig', 'Novo registro'] },
+  { modo: 'Financeiro', itens: ['Entradas', 'Saídas', 'Cobrança', 'Fiscal'] },
+];
+
+(async () => {
+  const navegador = await chromium.launch();
+  const pagina = await navegador.newPage({ viewport: { width: 1366, height: 820 } });
+  const erros = [];
+  let telaAtual = 'inicio';
+  pagina.on('pageerror', (e) => erros.push(`[${telaAtual}] ERRO: ${e.message}`));
+  pagina.on('console', (m) => { if (m.type() === 'error') erros.push(`[${telaAtual}] console: ${m.text().slice(0, 300)}`); });
+  let n = 0;
+  const foto = async (nome) => {
+    n += 1;
+    await pagina.screenshot({ path: path.join(SAIDA, `${String(n).padStart(2, '0')}-${nome}.png`) });
+  };
+  const espera = (ms) => pagina.waitForTimeout(ms);
+
+  await pagina.goto(ENDERECO, { waitUntil: 'networkidle' });
+  await espera(1500);
+  const concordo = pagina.getByText('Li e concordo');
+  if (await concordo.count()) { await concordo.click(); await espera(1000); }
+  await foto('entrada');
+  await pagina.getByText('Conhecer o app sem criar conta').click();
+  await espera(7000);
+  await foto('inicio');
+  // Fecha avisos que aparecem ao entrar (janela de confirmação do app).
+  for (let i = 0; i < 3; i++) {
+    const ok = pagina.getByText('OK', { exact: true });
+    if (await ok.count()) { await foto(`aviso-${i}`); await ok.last().click(); await espera(800); }
+  }
+
+  for (const grupo of TELAS) {
+    telaAtual = grupo.modo;
+    await pagina.getByText(grupo.modo, { exact: true }).first().click().catch(() => {});
+    await espera(1500);
+    await foto(`modo-${grupo.modo}`);
+    for (const item of grupo.itens) {
+      telaAtual = item;
+      const alvo = pagina.getByLabel(item, { exact: false }).first();
+      if (!(await alvo.count())) { erros.push(`[${item}] botão não encontrado`); continue; }
+      await alvo.click().catch((e) => erros.push(`[${item}] clique: ${e.message}`));
+      await espera(4000);
+      await foto(item.replace(/[^\w]+/g, '_'));
+      const voltar = pagina.getByLabel('Voltar').first();
+      if (await voltar.count()) { await voltar.click().catch(() => {}); } else { await pagina.goBack().catch(() => {}); }
+      await espera(1500);
+    }
+  }
+
+  // Perfil (cartão do usuário na Início) e o menu lateral.
+  telaAtual = 'Perfil';
+  await pagina.getByText('Início', { exact: true }).first().click().catch(() => {});
+  await espera(1000);
+  const usuario = pagina.getByText('Usuário', { exact: true }).first();
+  if (await usuario.count()) { await usuario.click(); await espera(4000); await foto('perfil'); }
+
+  fs.writeFileSync(path.join(SAIDA, 'erros.txt'), erros.join('\n') || 'nenhum erro');
+  console.log(erros.join('\n') || 'nenhum erro');
+  await navegador.close();
+})();

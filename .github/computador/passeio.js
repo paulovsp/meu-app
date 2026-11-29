@@ -27,7 +27,10 @@ const TELAS = [
   const foto = async (nome) => {
     n += 1;
     await pagina.screenshot({ path: path.join(SAIDA, `${String(n).padStart(2, '0')}-${nome}.png`) });
+    const texto = (await pagina.innerText('body').catch(() => '')).replace(/\s+/g, ' ').slice(0, 500);
+    console.log(`\n=== ${n} ${nome} ===\n${texto}`);
   };
+  pagina.setDefaultTimeout(8000);
   const espera = (ms) => pagina.waitForTimeout(ms);
 
   await pagina.goto(ENDERECO, { waitUntil: 'networkidle' });
@@ -35,13 +38,17 @@ const TELAS = [
   const concordo = pagina.getByText('Li e concordo');
   if (await concordo.count()) { await concordo.click(); await espera(1000); }
   await foto('entrada');
-  await pagina.getByText('Conhecer o app sem criar conta').click();
+  await pagina.getByText('Conhecer o app sem criar conta').click().catch((e) => erros.push(`demo: ${e.message}`));
   await espera(7000);
   await foto('inicio');
   // Fecha avisos que aparecem ao entrar (janela de confirmação do app).
   for (let i = 0; i < 3; i++) {
     const ok = pagina.getByText('OK', { exact: true });
-    if (await ok.count()) { await foto(`aviso-${i}`); await ok.last().click(); await espera(800); }
+    if (await ok.count()) {
+      await foto(`aviso-${i}`);
+      await ok.last().click().catch((e) => erros.push(`[aviso] OK não clicável: ${e.message.split('\n')[0]}`));
+      await espera(800);
+    }
   }
 
   for (const grupo of TELAS) {
@@ -67,8 +74,9 @@ const TELAS = [
   await pagina.getByText('Início', { exact: true }).first().click().catch(() => {});
   await espera(1000);
   const usuario = pagina.getByText('Usuário', { exact: true }).first();
-  if (await usuario.count()) { await usuario.click(); await espera(4000); await foto('perfil'); }
+  if (await usuario.count()) { await usuario.click().catch(() => {}); await espera(4000); await foto('perfil'); }
 
+  console.log('\n=== ERROS ===');
   fs.writeFileSync(path.join(SAIDA, 'erros.txt'), erros.join('\n') || 'nenhum erro');
   console.log(erros.join('\n') || 'nenhum erro');
   await navegador.close();

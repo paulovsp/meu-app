@@ -10,6 +10,9 @@ on:
   push:
     branches: [claude/project-thread-cuhfu8]
 
+permissions:
+  contents: write
+
 concurrency:
   group: computador-teste
   cancel-in-progress: true
@@ -59,9 +62,15 @@ jobs:
           sleep 3
           node .github/computador/passeio.js http://localhost:8080 passeio
 
-      - name: Guardar as fotos do passeio
+      # As fotos vão para uma pasta da própria branch (o Claude não consegue
+      # baixar os anexos do GitHub). A pasta sai antes de juntar na main.
+      - name: Guardar as fotos do passeio na branch
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: passeio
-          path: passeio/
+        run: |
+          rm -rf .github/computador/fotos && mkdir -p .github/computador/fotos
+          cp passeio/* .github/computador/fotos/ 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/computador/fotos
+          git commit -m "fotos do passeio da versão de computador [skip ci]" || exit 0
+          git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }}

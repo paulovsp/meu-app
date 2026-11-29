@@ -70,10 +70,21 @@ jobs:
       - name: Guardar as fotos do passeio na branch
         if: ${{ always() }}
         run: |
-          rm -rf .github/computador/fotos && mkdir -p .github/computador/fotos
-          cp passeio/* .github/computador/fotos/ 2>/dev/null || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .github/computador/fotos
-          git commit -m "fotos do passeio da versão de computador [skip ci]" || exit 0
-          git pull --rebase origin ${{ github.ref_name }} && git push origin HEAD:${{ github.ref_name }}
+          git fetch -q origin ${{ github.ref_name }}
+          topo=$(git rev-parse FETCH_HEAD)
+          pai=$(git rev-parse FETCH_HEAD~1 2>/dev/null || true)
+          msg=$(git log -1 --format=%s FETCH_HEAD)
+          # Só grava se ninguém enviou código novo depois deste: senão a
+          # execução seguinte (do código novo) é que vale.
+          if [ "$topo" != "${{ github.sha }}" ] && { [ "$pai" != "${{ github.sha }}" ] || [[ "$msg" != fotos\ do\ passeio* ]]; }; then
+            echo "Há código mais novo na branch; as fotos ficam para a próxima execução."
+            exit 0
+          fi
+          git checkout -q --detach FETCH_HEAD
+          rm -rf .github/computador/fotos && mkdir -p .github/computador/fotos
+          cp passeio/* .github/computador/fotos/ 2>/dev/null || true
+          git add -A .github/computador/fotos
+          git commit -q -m "fotos do passeio da versão de computador [skip ci]" || exit 0
+          git push origin HEAD:${{ github.ref_name }}

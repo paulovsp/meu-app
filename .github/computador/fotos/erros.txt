@@ -1,34 +1,36 @@
 [inicio] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
 [inicio] console: Failed to load resource: net::ERR_FAILED
 [inicio] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
-[Agenda] clique: locator.click: Timeout 8000ms exceeded.
+[Afazeres] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Afazeres] console: Failed to load resource: net::ERR_FAILED
+[Afazeres] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Afazeres] clique: locator.click: Timeout 8000ms exceeded.
 Call log:
-  - waiting for getByText('Agenda', { exact: true }).first()
-    - locator resolved to <div dir="auto" class="css-146c3p1 r-dnmrzs r-1udh08x r-1udbk01 r-3s2u2q r-1iln25a r-v8zmbt r-vbi3md r-majxgm r-14yzgew">Agenda</div>
+  - waiting for getByText('Afazeres', { exact: true }).first()
+    - locator resolved to <div dir="auto" class="css-146c3p1 r-v8zmbt r-vbi3md r-majxgm r-14yzgew">Afazeres</div>
   - attempting click action
     2 × waiting for element to be visible, enabled and stable
       - element is visible, enabled and stable
       - scrolling into view if needed
       - done scrolling
-      - <div dir="auto" class="css-146c3p1 r-v8zmbt r-1i10wst r-1kfrs79 r-5oul0u">A sessão aconteceu?</div> from <div class="css-g5y9jx r-1p0dtai r-1d2f490 r-1xcajam r-zchlnj r-ipm5af r-x9k0a1">…</div> subtree intercepts pointer events
+      - <div tabindex="0" class="css-g5y9jx r-1loqt21 r-1otgn73 r-1awozwy r-7ivbj r-13awgt0 r-1777fci r-d23pfw">…</div> from <div data-testid="alerta-web" class="css-g5y9jx r-1p0dtai r-1d2f490 r-1xcajam r-zchlnj r-ipm5af r-x9k0a1">…</div> subtree intercepts pointer events
     - retrying click action
     - waiting 20ms
     2 × waiting for element to be visible, enabled and stable
       - element is visible, enabled and stable
       - scrolling into view if needed
       - done scrolling
-      - <div dir="auto" class="css-146c3p1 r-v8zmbt r-1i10wst r-1kfrs79 r-5oul0u">A sessão aconteceu?</div> from <div class="css-g5y9jx r-1p0dtai r-1d2f490 r-1xcajam r-zchlnj r-ipm5af r-x9k0a1">…</div> subtree intercepts pointer events
+      - <div tabindex="0" class="css-g5y9jx r-1loqt21 r-1otgn73 r-1awozwy r-7ivbj r-13awgt0 r-1777fci r-d23pfw">…</div> from <div data-testid="alerta-web" class="css-g5y9jx r-1p0dtai r-1d2f490 r-1xcajam r-zchlnj r-ipm5af r-x9k0a1">…</div> subtree intercepts pointer events
     - retrying click action
       - waiting 100ms
     15 × waiting for element to be visible, enabled and stable
        - element is visible, enabled and stable
        - scrolling into view if needed
        - done scrolling
-       - <div dir="auto" class="css-146c3p1 r-v8zmbt r-1i10wst r-1kfrs79 r-5oul0u">A sessão aconteceu?</div> from <div class="css-g5y9jx r-1p0dtai r-1d2f490 r-1xcajam r-zchlnj r-ipm5af r-x9k0a1">…</div> subtree intercepts pointer events
+       - <div tabindex="0" class="css-g5y9jx r-1loqt21 r-1otgn73 r-1awozwy r-7ivbj r-13awgt0 r-1777fci r-d23pfw">…</div> from <div data-testid="alerta-web" class="css-g5y9jx r-1p0dtai r-1d2f490 r-1xcajam r-zchlnj r-ipm5af r-x9k0a1">…</div> subtree intercepts pointer events
      - retrying click action
        - waiting 500ms
 
-[Afazeres] botão não encontrado
 [Cursos] botão não encontrado
 [Clientes] botão não encontrado
 [Relatórios] botão não encontrado

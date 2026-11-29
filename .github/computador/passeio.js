@@ -28,7 +28,7 @@ const TELAS = [
     n += 1;
     await pagina.screenshot({ path: path.join(SAIDA, `${String(n).padStart(2, '0')}-${nome}.png`) });
     const texto = (await pagina.innerText('body').catch(() => '')).replace(/\s+/g, ' ').slice(0, 500);
-    console.log(`\n=== ${n} ${nome} ===\n${texto}`);
+    console.log(`\n=== ${n} ${nome} (${pagina.url()}) ===\n${texto}`);
   };
   pagina.setDefaultTimeout(8000);
   const espera = (ms) => pagina.waitForTimeout(ms);
@@ -41,8 +41,9 @@ const TELAS = [
       await pagina.keyboard.press('Escape');
       await espera(400);
       if (await camada.count()) {
-        const fechar = camada.getByText(/^(Fechar|Cancelar|OK|Agora não)$/).first();
-        if (await fechar.count()) await fechar.click().catch(() => {});
+        const fechar = camada.getByText(/^(Fechar|Cancelar|OK|Agora não|Depois|Não)$/).first();
+        if (!(await fechar.count())) { erros.push(`[${telaAtual}] janela sem botão de fechar: ${texto}`); break; }
+        await fechar.click().catch(() => {});
         await espera(400);
       }
     }

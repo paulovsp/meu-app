@@ -87,7 +87,7 @@ const MENU = [
     if (!(await alvo.count())) alvo = menu.getByText(item, { exact: true }).first();
     if (!(await alvo.count())) { erros.push(`[${item}] item do menu não encontrado`); continue; }
     await alvo.click().catch((e) => erros.push(`[${item}] clique: ${e.message.split('\n')[0]}`));
-    await espera(4000);
+    await espera(item === 'Entradas' ? 12000 : 4000);
     await foto(item.replace(/[^\w]+/g, '_'));
     await limpar();
     if (item === 'Clientes') {

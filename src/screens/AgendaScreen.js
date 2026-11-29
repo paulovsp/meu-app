@@ -51,6 +51,7 @@ const SCREEN_WIDTH = Dimensions.get('window').width;
 // horário, Férias) ficam numa barra só, e a semana ganha a altura toda.
 const COMPUTADOR = Platform.OS === 'web';
 const BarraDeCima = COMPUTADOR ? View : React.Fragment;
+const LARGURA_MENU_WEB = 248; // o mesmo de src/web/larguraMaxima.js
 const SLOT_HEIGHT_BASE = 34;
 
 const COR_PRESENCIAL = '#C3DFCF'; // verde claro
@@ -177,6 +178,14 @@ export default function AgendaScreen({ navigation }) {
   // Área real da grade semanal (onLayout) — é dela que saem a largura das
   // colunas, a altura dos horários e o tamanho das letras.
   const [areaSemana, setAreaSemana] = useState(null);
+  // Computador: refaz a conta da semana quando a janela muda de tamanho.
+  const [, setTamanhoJanela] = useState(0);
+  useEffect(() => {
+    if (!COMPUTADOR || typeof window === 'undefined') return undefined;
+    const aoMudar = () => setTamanhoJanela((n) => n + 1);
+    window.addEventListener('resize', aoMudar);
+    return () => window.removeEventListener('resize', aoMudar);
+  }, []);
 
   const inicioSemana = useMemo(() => getInicioSemana(dataRef), [dataRef]);
 
@@ -271,8 +280,13 @@ export default function AgendaScreen({ navigation }) {
   // que cabe (a hora "18:30" mede ~3 vezes a fonte em largura). O zoom de
   // pinça continua valendo por cima: multiplica a altura, e a coluna rola.
   function medirSemana(dias) {
-    const largura = areaSemana?.width || SCREEN_WIDTH;
-    const altura = areaSemana?.height || 0;
+    // No computador a medição da área (onLayout) não chega a tempo; a
+    // conta usa a janela do navegador menos o menu e a barra de cima.
+    const janela = COMPUTADOR && !areaSemana && typeof window !== 'undefined'
+      ? { width: window.innerWidth - LARGURA_MENU_WEB - 2, height: window.innerHeight - 132 }
+      : null;
+    const largura = areaSemana?.width || janela?.width || SCREEN_WIDTH;
+    const altura = areaSemana?.height || janela?.height || 0;
     const n = Math.max(1, dias.length);
     const colW = (largura - 16) / n - 2;
     const maxItens = Math.max(1, ...dias.map((d) => {

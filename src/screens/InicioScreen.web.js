@@ -413,7 +413,7 @@ const s = estilosSemEscala({
   rotulo: { fontSize: 11, fontWeight: '600', letterSpacing: 1.2, color: tinta.t500 },
   numeros: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   numero: {
-    flexGrow: 1, flexBasis: 200, backgroundColor: papel.alto, borderWidth: 1, borderColor: papel.linha,
+    flexGrow: 1, flexBasis: 150, backgroundColor: papel.alto, borderWidth: 1, borderColor: papel.linha,
     borderRadius: 12, paddingHorizontal: 18, paddingVertical: 14, gap: 4, cursor: 'pointer',
   },
   numeroHover: { borderColor: papel.linhaForte },

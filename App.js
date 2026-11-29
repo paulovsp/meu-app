@@ -1,6 +1,7 @@
 import 'react-native-gesture-handler';
 
 import React, { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import * as SplashScreen from 'expo-splash-screen';
@@ -10,6 +11,13 @@ import AppNavigator from './src/navigation/AppNavigator';
 import { navigationRef } from './src/navigation/navigationRef';
 import { AuthProvider } from './src/contexts/AuthContext';
 import LimiteDeErro from './src/components/LimiteDeErro';
+import { AlertaWebHost, instalarAlertaWeb } from './src/web/AlertaWeb';
+import CascaComputador from './src/web/CascaComputador';
+import { instalarVoltarDoNavegador } from './src/web/voltarDoNavegador';
+
+// Só na versão de computador (no celular não faz nada).
+instalarAlertaWeb();
+instalarVoltarDoNavegador();
 
 // ─── Atualização OTA na PRIMEIRA abertura, não na segunda ───────────────
 //
@@ -64,8 +72,13 @@ export default function App() {
       <LimiteDeErro>
         <AuthProvider>
           <NavigationContainer ref={navigationRef}>
-            <AppNavigator />
+            {/* No computador: menu fixo à esquerda (CascaComputador.web.js).
+                No celular a casca não faz nada. */}
+            <CascaComputador>
+              <AppNavigator />
+            </CascaComputador>
           </NavigationContainer>
+          {Platform.OS === 'web' && <AlertaWebHost />}
         </AuthProvider>
       </LimiteDeErro>
     </SafeAreaProvider>

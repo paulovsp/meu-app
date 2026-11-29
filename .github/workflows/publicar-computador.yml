@@ -1,0 +1,73 @@
+name: Publicar a versão de computador
+
+# Monta a versão de computador do Dr.Sig e a coloca no endereço definitivo,
+# app.drsig.com.br/computador (pasta docs/computador, servida pelo GitHub
+# Pages junto com as outras páginas do app).
+#
+# Só roda à mão, e só depois do "aprovo" do Paulo. Não mexe no app do
+# celular: não publica OTA, não toca no banco nem nas funções.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Escreva "publicar" para colocar no ar'
+        required: true
+        default: ensaio
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar-computador
+  cancel-in-progress: false
+
+env:
+  EXPO_PUBLIC_SUPABASE_URL: https://iahtyvqjgukdgrftpyxm.supabase.co
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_GEYLOEfzFHU0zkdpJCNDVw_cVbO_rS6
+  DRSIG_WEB: "1"
+  DRSIG_WEB_BASE: /computador
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Só a partir da main
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "A versão de computador só é publicada a partir da main."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Montar a versão de computador
+        run: npx expo export --platform web --output-dir dist --clear
+
+      - name: Conferir o que foi montado
+        run: |
+          test -f dist/index.html
+          grep -q '/computador/_expo/' dist/index.html
+          grep -rq 'iahtyvqjgukdgrftpyxm' dist/_expo/static/js/web/
+          du -sh dist
+
+      - name: Colocar em docs/computador
+        if: ${{ github.event.inputs.confirmar == 'publicar' }}
+        run: |
+          rm -rf docs/computador
+          cp -r dist docs/computador
+          # Sem isto o GitHub Pages ignora a pasta "_expo" (começa com "_").
+          touch docs/.nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A docs/computador docs/.nojekyll
+          git commit -q -m "Versão de computador publicada em app.drsig.com.br/computador (${GITHUB_SHA::7})" || { echo "Nada mudou."; exit 0; }
+          git push
+          echo "No ar em alguns minutos: https://app.drsig.com.br/computador/"

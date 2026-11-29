@@ -9,6 +9,7 @@ import {
   Dimensions,
   Animated,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -46,6 +47,11 @@ import { getVersaoDaConta, temArquivo, VERSAO_COMPLETA } from '../services/versa
 
 const DIAS_LABEL = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const SCREEN_WIDTH = Dimensions.get('window').width;
+// No computador os controles de cima (Diário/Semanal, semana, Novo
+// horário, Férias) ficam numa barra só, e a semana ganha a altura toda.
+const COMPUTADOR = Platform.OS === 'web';
+const BarraDeCima = COMPUTADOR ? View : React.Fragment;
+const LARGURA_MENU_WEB = 248; // o mesmo de src/web/larguraMaxima.js
 const SLOT_HEIGHT_BASE = 34;
 
 const COR_PRESENCIAL = '#C3DFCF'; // verde claro
@@ -172,6 +178,14 @@ export default function AgendaScreen({ navigation }) {
   // Área real da grade semanal (onLayout) — é dela que saem a largura das
   // colunas, a altura dos horários e o tamanho das letras.
   const [areaSemana, setAreaSemana] = useState(null);
+  // Computador: refaz a conta da semana quando a janela muda de tamanho.
+  const [, setTamanhoJanela] = useState(0);
+  useEffect(() => {
+    if (!COMPUTADOR || typeof window === 'undefined') return undefined;
+    const aoMudar = () => setTamanhoJanela((n) => n + 1);
+    window.addEventListener('resize', aoMudar);
+    return () => window.removeEventListener('resize', aoMudar);
+  }, []);
 
   const inicioSemana = useMemo(() => getInicioSemana(dataRef), [dataRef]);
 
@@ -266,8 +280,13 @@ export default function AgendaScreen({ navigation }) {
   // que cabe (a hora "18:30" mede ~3 vezes a fonte em largura). O zoom de
   // pinça continua valendo por cima: multiplica a altura, e a coluna rola.
   function medirSemana(dias) {
-    const largura = areaSemana?.width || SCREEN_WIDTH;
-    const altura = areaSemana?.height || 0;
+    // No computador a medição da área (onLayout) não chega a tempo; a
+    // conta usa a janela do navegador menos o menu e a barra de cima.
+    const janela = COMPUTADOR && !areaSemana && typeof window !== 'undefined'
+      ? { width: window.innerWidth - LARGURA_MENU_WEB - 2, height: window.innerHeight - 132 }
+      : null;
+    const largura = areaSemana?.width || janela?.width || SCREEN_WIDTH;
+    const altura = areaSemana?.height || janela?.height || 0;
     const n = Math.max(1, dias.length);
     const colW = (largura - 16) / n - 2;
     const maxItens = Math.max(1, ...dias.map((d) => {
@@ -951,7 +970,8 @@ export default function AgendaScreen({ navigation }) {
           </TouchableOpacity>
         )}
       />
-      <View style={styles.header}>
+      <BarraDeCima {...(COMPUTADOR ? { style: styles.barraComputador } : {})}>
+      <View style={[styles.header, COMPUTADOR && styles.headerComputador]}>
         <TouchableOpacity
           style={[styles.viewBtn, modoView === 'diario' && styles.viewBtnAtivo]}
           onPress={() => setModoView('diario')}
@@ -972,7 +992,7 @@ export default function AgendaScreen({ navigation }) {
       </View>
 
       {modoView === 'semanal' && (
-        <View style={styles.navSemana}>
+        <View style={[styles.navSemana, COMPUTADOR && styles.navSemanaComputador]}>
           <TouchableOpacity onPress={() => mudarSemana(-1)}>
             <Text style={styles.navSeta}>‹</Text>
           </TouchableOpacity>
@@ -1005,9 +1025,10 @@ export default function AgendaScreen({ navigation }) {
         </View>
       )}
 
-      <View style={styles.linhaBotoes}>
+      {COMPUTADOR && modoView !== 'semanal' ? <View style={{ flex: 1 }} /> : null}
+      <View style={[styles.linhaBotoes, COMPUTADOR && styles.linhaBotoesComputador]}>
         <TouchableOpacity
-          style={[styles.btnNovoHorario, { flex: 1 }]}
+          style={[styles.btnNovoHorario, COMPUTADOR ? styles.btnNovoHorarioComputador : { flex: 1 }]}
           onPress={() =>
             navigation.navigate('EditarHorario', {
               date: toISO(dataRef),
@@ -1022,6 +1043,7 @@ export default function AgendaScreen({ navigation }) {
           <Text style={styles.btnFeriasTxt}>Férias</Text>
         </TouchableOpacity>
       </View>
+      </BarraDeCima>
 
       <Animated.View style={[{ flex: 1 }, animatedStyle]} {...panHandlers}>
         {carregando ? (
@@ -1071,6 +1093,16 @@ export default function AgendaScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  // Só no computador: uma barra única em cima da semana.
+  barraComputador: {
+    flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12,
+    paddingHorizontal: 16, paddingVertical: 10,
+    borderBottomWidth: 1, borderBottomColor: '#EAE5DC', backgroundColor: '#F7F5F0',
+  },
+  headerComputador: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, marginTop: 0, justifyContent: 'flex-start' },
+  navSemanaComputador: { flex: 1, minWidth: 280, paddingHorizontal: 0, paddingVertical: 0, marginTop: 0, justifyContent: 'center' },
+  linhaBotoesComputador: { marginTop: 0, marginBottom: 0, marginHorizontal: 0 },
+  btnNovoHorarioComputador: { paddingVertical: 9, paddingHorizontal: 16 },
   container: { flex: 1, backgroundColor: '#FDFCFA' },
   header: {
     flexDirection: 'row',

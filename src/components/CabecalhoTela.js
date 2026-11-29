@@ -27,6 +27,8 @@ export default function CabecalhoTela({ titulo, onVoltar, acoes }) {
         {onVoltar ? (
           <TouchableOpacity
             onPress={onVoltar}
+            accessibilityRole="button"
+            accessibilityLabel="Voltar"
             style={s.ladoBtn}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  Keyboard, ScrollView, Alert,
+  Keyboard, ScrollView, Alert, Platform,
   StatusBar, Modal, ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,7 +27,7 @@ const HEADER_H = 220;
 
 function HeaderWave() {
   return (
-    <Svg width="100%" height={HEADER_H} style={StyleSheet.absoluteFill} viewBox="0 0 390 220">
+    <Svg width="100%" height={Platform.OS === 'web' ? '100%' : HEADER_H} style={StyleSheet.absoluteFill} viewBox="0 0 390 220" preserveAspectRatio={Platform.OS === 'web' ? 'none' : undefined}>
       <Defs>
         <LinearGradient id="g1" x1="0" y1="0" x2="1" y2="0">
           <Stop offset="0" stopColor={COLORS.accent} stopOpacity="1" />
@@ -241,6 +241,7 @@ export default function LoginScreen({ navigation }) {
           <Text style={s.title}>Boas vindas!</Text>
           <Text style={s.subtitle}>Entre com seu e-mail e senha.</Text>
 
+          {Platform.OS !== 'web' && (<>
           <TouchableOpacity
             style={[s.btnDigital, entrandoComDigital && { opacity: 0.7 }]}
             onPress={handleEntrarComDigital}
@@ -252,6 +253,7 @@ export default function LoginScreen({ navigation }) {
             </Text>
           </TouchableOpacity>
           <Text style={s.ouTexto}>ou entre com e-mail e senha</Text>
+          </>)}
 
           <Text style={s.label}>E-mail</Text>
           <TextInput

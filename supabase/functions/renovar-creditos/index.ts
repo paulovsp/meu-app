@@ -16,10 +16,19 @@ import { servir } from '../_shared/registrarEvento.ts';
 
 const MAX_RENOVACOES_DE_UMA_VEZ = 24;
 
+// A versão de computador (navegador) chama esta função de outro endereço;
+// sem estes cabeçalhos o navegador recusa a resposta. A proteção continua
+// sendo o token da sessão (Authorization), conferido abaixo.
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...CORS, 'Content-Type': 'application/json' },
   });
 }
 
@@ -39,6 +48,7 @@ function addMonthsUTC(d: Date, n: number) {
 }
 
 Deno.serve(servir('renovar-creditos', async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') {
     return json({ error: 'Método não permitido.' }, 405);
   }

@@ -1,16 +1,34 @@
-[inicio] console: Failed to load resource: the server responded with a status of 404 (Not Found)
-demo: locator.click: Timeout 8000ms exceeded.
-Call log:
-  - waiting for getByText('Conhecer o app sem criar conta')
-
-[Agenda] botão não encontrado
-[Afazeres] botão não encontrado
+[inicio] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[inicio] console: Failed to load resource: net::ERR_FAILED
+[inicio] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Afazeres] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Afazeres] console: Failed to load resource: net::ERR_FAILED
+[Afazeres] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Cursos] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Cursos] console: Failed to load resource: net::ERR_FAILED
+[Cursos] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
 [Cursos] botão não encontrado
-[Clientes] botão não encontrado
-[Relatórios] botão não encontrado
-[Busca Dr.Sig] botão não encontrado
-[Novo registro] botão não encontrado
-[Entradas] botão não encontrado
-[Saídas] botão não encontrado
-[Cobrança] botão não encontrado
-[Fiscal] botão não encontrado
+[Relatórios] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Relatórios] console: Failed to load resource: net::ERR_FAILED
+[Relatórios] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Busca Dr.Sig] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Busca Dr.Sig] console: Failed to load resource: net::ERR_FAILED
+[Busca Dr.Sig] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Novo registro] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Novo registro] console: Failed to load resource: net::ERR_FAILED
+[Novo registro] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Financeiro] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Financeiro] console: Failed to load resource: net::ERR_FAILED
+[Financeiro] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Saídas] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Saídas] console: Failed to load resource: net::ERR_FAILED
+[Saídas] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Cobrança] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Cobrança] console: Failed to load resource: net::ERR_FAILED
+[Cobrança] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Fiscal] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Fiscal] console: Failed to load resource: net::ERR_FAILED
+[Fiscal] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Perfil] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Perfil] console: Failed to load resource: net::ERR_FAILED
+[Perfil] console: Falha no alerta de atraso: Failed to send a request to the Edge Function

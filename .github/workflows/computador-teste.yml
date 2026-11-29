@@ -51,7 +51,9 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Colocar no endereço de teste
-        run: eas deploy --export-dir dist --alias computador-teste --non-interactive
+        run: |
+          mkdir -p passeio
+          eas deploy --export-dir dist --alias computador-teste --non-interactive 2>&1 | tee passeio/endereco.txt
 
       - name: Passeio pelas telas com a conta de demonstração
         if: ${{ always() }}

@@ -73,7 +73,7 @@ export function AlertaWebHost() {
   // bloqueava o clique no botão. A janela vai direto para o fim da página
   // (portal no <body>), numa camada fixa com zIndex alto: sempre na frente.
   return createPortal(
-    <View style={s.camada}>
+    <View style={s.camada} testID="alerta-web">
       <Pressable style={s.fundo} onPress={cancelar}>
         <Pressable style={s.caixa} onPress={() => {}}>
           {!!atual.titulo && <Text style={s.titulo}>{atual.titulo}</Text>}

@@ -34,7 +34,18 @@ const TELAS = [
   const espera = (ms) => pagina.waitForTimeout(ms);
   // Fecha janelas de confirmação abertas (Esc = Cancelar/Fechar).
   const limpar = async () => {
-    for (let i = 0; i < 3; i++) { await pagina.keyboard.press('Escape'); await espera(300); }
+    const camada = pagina.locator('[data-testid="alerta-web"]');
+    for (let i = 0; i < 25 && (await camada.count()); i++) {
+      const texto = (await camada.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160);
+      console.log(`  (fechando: ${texto})`);
+      await pagina.keyboard.press('Escape');
+      await espera(400);
+      if (await camada.count()) {
+        const fechar = camada.getByText(/^(Fechar|Cancelar|OK|Agora não)$/).first();
+        if (await fechar.count()) await fechar.click().catch(() => {});
+        await espera(400);
+      }
+    }
   };
 
   await pagina.goto(ENDERECO, { waitUntil: 'networkidle' });

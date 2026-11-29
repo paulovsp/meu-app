@@ -9,6 +9,7 @@ import {
   Dimensions,
   Animated,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -46,6 +47,10 @@ import { getVersaoDaConta, temArquivo, VERSAO_COMPLETA } from '../services/versa
 
 const DIAS_LABEL = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const SCREEN_WIDTH = Dimensions.get('window').width;
+// No computador os controles de cima (Diário/Semanal, semana, Novo
+// horário, Férias) ficam numa barra só, e a semana ganha a altura toda.
+const COMPUTADOR = Platform.OS === 'web';
+const BarraDeCima = COMPUTADOR ? View : React.Fragment;
 const SLOT_HEIGHT_BASE = 34;
 
 const COR_PRESENCIAL = '#C3DFCF'; // verde claro
@@ -951,7 +956,8 @@ export default function AgendaScreen({ navigation }) {
           </TouchableOpacity>
         )}
       />
-      <View style={styles.header}>
+      <BarraDeCima {...(COMPUTADOR ? { style: styles.barraComputador } : {})}>
+      <View style={[styles.header, COMPUTADOR && styles.headerComputador]}>
         <TouchableOpacity
           style={[styles.viewBtn, modoView === 'diario' && styles.viewBtnAtivo]}
           onPress={() => setModoView('diario')}
@@ -972,7 +978,7 @@ export default function AgendaScreen({ navigation }) {
       </View>
 
       {modoView === 'semanal' && (
-        <View style={styles.navSemana}>
+        <View style={[styles.navSemana, COMPUTADOR && styles.navSemanaComputador]}>
           <TouchableOpacity onPress={() => mudarSemana(-1)}>
             <Text style={styles.navSeta}>‹</Text>
           </TouchableOpacity>
@@ -1005,9 +1011,10 @@ export default function AgendaScreen({ navigation }) {
         </View>
       )}
 
-      <View style={styles.linhaBotoes}>
+      {COMPUTADOR && modoView !== 'semanal' ? <View style={{ flex: 1 }} /> : null}
+      <View style={[styles.linhaBotoes, COMPUTADOR && styles.linhaBotoesComputador]}>
         <TouchableOpacity
-          style={[styles.btnNovoHorario, { flex: 1 }]}
+          style={[styles.btnNovoHorario, COMPUTADOR ? styles.btnNovoHorarioComputador : { flex: 1 }]}
           onPress={() =>
             navigation.navigate('EditarHorario', {
               date: toISO(dataRef),
@@ -1022,6 +1029,7 @@ export default function AgendaScreen({ navigation }) {
           <Text style={styles.btnFeriasTxt}>Férias</Text>
         </TouchableOpacity>
       </View>
+      </BarraDeCima>
 
       <Animated.View style={[{ flex: 1 }, animatedStyle]} {...panHandlers}>
         {carregando ? (
@@ -1071,6 +1079,16 @@ export default function AgendaScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  // Só no computador: uma barra única em cima da semana.
+  barraComputador: {
+    flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12,
+    paddingHorizontal: 16, paddingVertical: 10,
+    borderBottomWidth: 1, borderBottomColor: '#EAE5DC', backgroundColor: '#F7F5F0',
+  },
+  headerComputador: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, marginTop: 0, justifyContent: 'flex-start' },
+  navSemanaComputador: { flex: 1, minWidth: 280, paddingHorizontal: 0, paddingVertical: 0, marginTop: 0, justifyContent: 'center' },
+  linhaBotoesComputador: { marginTop: 0, marginBottom: 0, marginHorizontal: 0 },
+  btnNovoHorarioComputador: { paddingVertical: 9, paddingHorizontal: 16 },
   container: { flex: 1, backgroundColor: '#FDFCFA' },
   header: {
     flexDirection: 'row',

@@ -125,10 +125,15 @@ function InfoRow({ label, value, icon }) {
 }
 
 // ─── COMPONENTE PRINCIPAL ──────────────────────────────
-export default function DetalheAnalisanteScreen() {
+// `pacienteEmbutido`: só a versão de computador passa. Lá a ficha aparece
+// AO LADO da lista de clientes (AnalisantesScreen), e não numa tela à
+// parte — então não há "voltar". No celular ninguém passa, e tudo segue
+// como sempre, pelo route.params.
+export default function DetalheAnalisanteScreen({ pacienteEmbutido } = {}) {
   const navigation = useNavigation();
   const route = useRoute();
-  const { paciente: pacienteInicial } = route.params;
+  const embutido = !!pacienteEmbutido;
+  const pacienteInicial = pacienteEmbutido || route.params.paciente;
 
   // `route.params.paciente` é só a foto de quando se navegou pra cá — se a
   // psicanalista editar o cadastro (CPF/nascimento/e-mail) e voltar, esse
@@ -636,8 +641,9 @@ export default function DetalheAnalisanteScreen() {
 
   // ─── RETORNO PRINCIPAL ───────────────────────────────
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={embutido ? [] : ['top', 'bottom']}>
       {/* Header fixo */}
+      {embutido ? null : (
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backBtnText}>← Voltar</Text>
@@ -647,6 +653,7 @@ export default function DetalheAnalisanteScreen() {
         </Text>
         <View style={{ width: 70 }} />
       </View>
+      )}
 
       {/* Lista em pastas — Sessões / Estudos / Outros (item 10, v13) */}
       <SectionList

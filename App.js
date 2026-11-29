@@ -1,7 +1,7 @@
 import 'react-native-gesture-handler';
 
 import React, { useEffect } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import * as SplashScreen from 'expo-splash-screen';
@@ -12,9 +12,8 @@ import { navigationRef } from './src/navigation/navigationRef';
 import { AuthProvider } from './src/contexts/AuthContext';
 import LimiteDeErro from './src/components/LimiteDeErro';
 import { AlertaWebHost, instalarAlertaWeb } from './src/web/AlertaWeb';
-import { LARGURA_MAXIMA_WEB } from './src/web/larguraMaxima';
+import CascaComputador from './src/web/CascaComputador';
 import { instalarVoltarDoNavegador } from './src/web/voltarDoNavegador';
-import { papel } from './src/theme';
 
 // Só na versão de computador (no celular não faz nada).
 instalarAlertaWeb();
@@ -73,14 +72,11 @@ export default function App() {
       <LimiteDeErro>
         <AuthProvider>
           <NavigationContainer ref={navigationRef}>
-            {Platform.OS === 'web' ? (
-              // Computador: o app numa coluna central (ver larguraMaxima.js).
-              <View style={colunaWeb}>
-                <AppNavigator />
-              </View>
-            ) : (
+            {/* No computador: menu fixo à esquerda (CascaComputador.web.js).
+                No celular a casca não faz nada. */}
+            <CascaComputador>
               <AppNavigator />
-            )}
+            </CascaComputador>
           </NavigationContainer>
           {Platform.OS === 'web' && <AlertaWebHost />}
         </AuthProvider>
@@ -88,12 +84,3 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
-
-const colunaWeb = {
-  flex: 1,
-  width: '100%',
-  maxWidth: LARGURA_MAXIMA_WEB,
-  alignSelf: 'center',
-  backgroundColor: papel.base,
-  overflow: 'hidden',
-};

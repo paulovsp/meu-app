@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  FlatList, Alert, ActivityIndicator
+  FlatList, Alert, ActivityIndicator, Platform, TextInput,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
@@ -14,6 +14,11 @@ import { calcularAnosEMeses, formatarAnosEMeses } from '../services/validacao';
 import MenuLateral from '../components/MenuLateral';
 import CabecalhoTela from '../components/CabecalhoTela';
 import { CLINICA_BUTTONS, ADMIN_BUTTONS } from '../constants/menuBotoes';
+import DetalheAnalisanteScreen from './DetalheAnalisanteScreen';
+
+// No computador a lista fica à esquerda e a ficha de quem se escolhe, ao
+// lado (a mesma ficha que no celular abre numa tela à parte).
+const COMPUTADOR = Platform.OS === 'web';
 
 export default function AnalisantesScreen() {
   const navigation = useNavigation();
@@ -26,10 +31,17 @@ export default function AnalisantesScreen() {
   // Permite abrir direto na aba certa (ex: vindo do card "Supervisionandos" do Perfil).
   const [aba, setAba] = useState(route.params?.aba === 'supervisionandos' ? 'supervisionandos' : 'analisantes');
   const [menuAberto, setMenuAberto] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [selecionadoId, setSelecionadoId] = useState(null);
 
+  const termo = busca.trim().toLocaleLowerCase('pt-BR');
   const listaFiltrada = pacientes.filter((p) =>
-    aba === 'analisantes' ? p.eh_analisante !== false : p.eh_supervisionando === true
+    (aba === 'analisantes' ? p.eh_analisante !== false : p.eh_supervisionando === true)
+    && (!termo || (p.nome || '').toLocaleLowerCase('pt-BR').includes(termo))
   );
+  const selecionado = COMPUTADOR
+    ? (listaFiltrada.find((p) => p.id === selecionadoId) || listaFiltrada[0] || null)
+    : null;
 
   async function carregar() {
     try {
@@ -159,10 +171,12 @@ export default function AnalisantesScreen() {
     const modalidadeLabel = getModalidadeLabel(modalidades[item.id]);
 
     return (
-      <View style={styles.card}>
+      <View style={[styles.card, COMPUTADOR && styles.cardComputador, selecionado?.id === item.id && styles.cardEscolhido]}>
         <TouchableOpacity
           style={styles.cardMain}
-          onPress={() => navigation.navigate('PatientDetail', { paciente: item })}
+          onPress={() => (COMPUTADOR
+            ? setSelecionadoId(item.id)
+            : navigation.navigate('PatientDetail', { paciente: item }))}
         >
           <Text style={styles.cardName} numberOfLines={1} ellipsizeMode="tail">
             {getNomeExibido(item)}
@@ -219,6 +233,20 @@ export default function AnalisantesScreen() {
         )}
       />
 
+      <View style={COMPUTADOR ? styles.divisao : { flex: 1 }}>
+      <View style={COMPUTADOR ? styles.colunaLista : { flex: 1 }}>
+      {COMPUTADOR ? (
+        <View style={styles.buscaWrap}>
+          <TextInput
+            value={busca}
+            onChangeText={setBusca}
+            placeholder="Buscar por nome"
+            placeholderTextColor="#8C857B"
+            style={styles.busca}
+            accessibilityLabel="Buscar cliente"
+          />
+        </View>
+      ) : null}
       <View style={styles.abas}>
         <TouchableOpacity
           style={[styles.abaBtn, aba === 'analisantes' && styles.abaBtnAtiva]}
@@ -255,9 +283,22 @@ export default function AnalisantesScreen() {
           data={listaFiltrada}
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderItem}
-          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 16 }]}
+          contentContainerStyle={[styles.list, COMPUTADOR && styles.listComputador, { paddingBottom: insets.bottom + 16 }]}
         />
       )}
+      </View>
+      {COMPUTADOR ? (
+        <View style={styles.colunaFicha}>
+          {selecionado ? (
+            <DetalheAnalisanteScreen key={selecionado.id} pacienteEmbutido={selecionado} />
+          ) : (
+            <View style={styles.empty}>
+              <Text style={styles.emptyText}>Escolha um nome na lista para ver a ficha.</Text>
+            </View>
+          )}
+        </View>
+      ) : null}
+      </View>
 
       <MenuLateral
         visible={menuAberto}
@@ -278,6 +319,21 @@ export default function AnalisantesScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F7F5F0' },
+  // Só no computador (lista + ficha lado a lado).
+  divisao: { flex: 1, flexDirection: 'row' },
+  colunaLista: { width: 340, borderRightWidth: 1, borderRightColor: '#EAE5DC', backgroundColor: '#FDFCFA' },
+  colunaFicha: { flex: 1, minWidth: 0 },
+  buscaWrap: { paddingHorizontal: 16, paddingTop: 12, backgroundColor: '#FDFCFA' },
+  busca: {
+    height: 38, borderWidth: 1, borderColor: '#DDD6CA', borderRadius: 8, paddingHorizontal: 12,
+    backgroundColor: '#FFFFFF', fontSize: 14, color: '#302C28',
+  },
+  listComputador: { padding: 8, gap: 2 },
+  cardComputador: {
+    shadowOpacity: 0, elevation: 0, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10,
+    backgroundColor: 'transparent',
+  },
+  cardEscolhido: { backgroundColor: '#E4EFE9' },
   headerAcaoBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   abas: {
     flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12,

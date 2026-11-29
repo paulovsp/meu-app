@@ -10,10 +10,10 @@ const path = require('path');
 const [, , ENDERECO = 'http://localhost:8080', SAIDA = 'passeio'] = process.argv;
 fs.mkdirSync(SAIDA, { recursive: true });
 
-const TELAS = [
-  { modo: 'Início', itens: ['Agenda', 'Afazeres', 'Cursos'] },
-  { modo: 'Clínica', itens: ['Clientes', 'Relatórios', 'Busca Dr.Sig', 'Novo registro'] },
-  { modo: 'Financeiro', itens: ['Entradas', 'Saídas', 'Cobrança', 'Fiscal'] },
+// Itens do menu lateral (versão de computador), na ordem em que aparecem.
+const MENU = [
+  'Agenda', 'Afazeres', 'Clientes', 'Novo registro', 'Relatórios', 'Busca Dr.Sig',
+  'Entradas', 'Saídas', 'Cobrança', 'Fiscal', 'Meu perfil',
 ];
 
 (async () => {
@@ -79,43 +79,55 @@ const TELAS = [
   await limpar();
   await foto('inicio-livre');
 
-  for (const grupo of TELAS) {
-    telaAtual = grupo.modo;
+  const menu = pagina.locator('[aria-label="Menu principal"]');
+  for (const item of MENU) {
+    telaAtual = item;
     await limpar();
-    await pagina.getByText(grupo.modo, { exact: true }).first().click().catch(() => {});
-    await espera(1500);
-    await foto(`modo-${grupo.modo}`);
-    for (const item of grupo.itens) {
-      telaAtual = item;
-      if (pagina.url() === 'about:blank') {
-        erros.push(`[${item}] a página ficou em branco (about:blank); entrando de novo`);
-        await entrar();
-        await limpar();
-        await pagina.getByText(grupo.modo, { exact: true }).first().click().catch(() => {});
-        await espera(1200);
+    let alvo = menu.getByLabel(item, { exact: false }).first();
+    if (!(await alvo.count())) alvo = menu.getByText(item, { exact: true }).first();
+    if (!(await alvo.count())) { erros.push(`[${item}] item do menu não encontrado`); continue; }
+    await alvo.click().catch((e) => erros.push(`[${item}] clique: ${e.message.split('\n')[0]}`));
+    await espera(4000);
+    await foto(item.replace(/[^\w]+/g, '_'));
+    await limpar();
+    if (item === 'Clientes') {
+      // Escolhe o terceiro nome da lista: a ficha tem que trocar ao lado.
+      const nomes = pagina.locator('[aria-label="Buscar cliente"]');
+      if (!(await nomes.count())) erros.push('[Clientes] campo de busca não apareceu');
+      const terceiro = pagina.getByText('Carl Jung', { exact: true }).first();
+      if (await terceiro.count()) {
+        await terceiro.click().catch(() => {});
+        await espera(3000);
+        await foto('Clientes_outro');
       }
-      await limpar();
-      let alvo = pagina.getByLabel(item, { exact: false }).first();
-      if (!(await alvo.count())) alvo = pagina.getByText(item, { exact: true }).first();
-      if (!(await alvo.count())) { erros.push(`[${item}] botão não encontrado`); continue; }
-      await alvo.click().catch((e) => erros.push(`[${item}] clique: ${e.message}`));
-      await espera(4000);
-      await foto(item.replace(/[^\w]+/g, '_'));
-      await limpar();
-      const voltar = pagina.getByLabel('Voltar').first();
-      // Sem pagina.goBack(): o app não usa o histórico do navegador, e voltar
-      // levava a página para about:blank.
-      if (await voltar.count()) await voltar.click().catch(() => {});
-      await espera(1500);
+    }
+    if (item === 'Agenda') {
+      const diario = pagina.getByText('Diário', { exact: true }).first();
+      if (await diario.count()) { await diario.click().catch(() => {}); await espera(2500); await foto('Agenda_dia'); }
+      const semanal = pagina.getByText('Semanal', { exact: true }).first();
+      if (await semanal.count()) { await semanal.click().catch(() => {}); await espera(1500); }
     }
   }
 
-  // Perfil (cartão do usuário na Início) e o menu lateral.
-  telaAtual = 'Perfil';
-  await pagina.getByText('Início', { exact: true }).first().click().catch(() => {});
-  await espera(1000);
-  const usuario = pagina.getByText('Usuário', { exact: true }).first();
-  if (await usuario.count()) { await usuario.click().catch(() => {}); await espera(4000); await foto('perfil'); }
+  // De volta à Início: a lista de sessões a confirmar responde ali mesmo.
+  telaAtual = 'Início';
+  await menu.getByLabel('Início').first().click().catch(() => {});
+  await espera(3000);
+  await foto('inicio-de-novo');
+  const naoFoi = pagina.getByText('Não foi realizada', { exact: true }).first();
+  if (await naoFoi.count()) {
+    await naoFoi.click().catch(() => {});
+    await espera(1000);
+    await foto('inicio-nao-foi-realizada');
+    await limpar();
+  } else {
+    erros.push('[Início] nenhuma sessão a confirmar na lista');
+  }
+
+  // Uma janela mais estreita (notebook pequeno).
+  await pagina.setViewportSize({ width: 1024, height: 700 });
+  await espera(1500);
+  await foto('inicio-1024');
 
   console.log('\n=== ERROS ===');
   fs.writeFileSync(path.join(SAIDA, 'erros.txt'), erros.join('\n') || 'nenhum erro');

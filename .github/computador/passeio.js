@@ -32,6 +32,10 @@ const TELAS = [
   };
   pagina.setDefaultTimeout(8000);
   const espera = (ms) => pagina.waitForTimeout(ms);
+  // Fecha janelas de confirmação abertas (Esc = Cancelar/Fechar).
+  const limpar = async () => {
+    for (let i = 0; i < 3; i++) { await pagina.keyboard.press('Escape'); await espera(300); }
+  };
 
   await pagina.goto(ENDERECO, { waitUntil: 'networkidle' });
   await espera(1500);
@@ -54,20 +58,25 @@ const TELAS = [
   // O guia da demonstração (folha embaixo) — "Agora não".
   const agoraNao = pagina.getByText('Agora não', { exact: true });
   if (await agoraNao.count()) { await agoraNao.first().click().catch((e) => erros.push(`[guia] ${e.message.split('\n')[0]}`)); await espera(1000); }
+  await limpar();
   await foto('inicio-livre');
 
   for (const grupo of TELAS) {
     telaAtual = grupo.modo;
+    await limpar();
     await pagina.getByText(grupo.modo, { exact: true }).first().click().catch(() => {});
     await espera(1500);
     await foto(`modo-${grupo.modo}`);
     for (const item of grupo.itens) {
       telaAtual = item;
-      const alvo = pagina.getByLabel(item, { exact: false }).first();
+      await limpar();
+      let alvo = pagina.getByLabel(item, { exact: false }).first();
+      if (!(await alvo.count())) alvo = pagina.getByText(item, { exact: true }).first();
       if (!(await alvo.count())) { erros.push(`[${item}] botão não encontrado`); continue; }
       await alvo.click().catch((e) => erros.push(`[${item}] clique: ${e.message}`));
       await espera(4000);
       await foto(item.replace(/[^\w]+/g, '_'));
+      await limpar();
       const voltar = pagina.getByLabel('Voltar').first();
       if (await voltar.count()) { await voltar.click().catch(() => {}); } else { await pagina.goBack().catch(() => {}); }
       await espera(1500);

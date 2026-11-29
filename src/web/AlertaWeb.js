@@ -88,6 +88,7 @@ export function AlertaWebHost() {
                   onPress={() => fechar(b)}
                   style={({ hovered }) => [
                     s.botao,
+                    empilhar && s.botaoEmpilhado,
                     principal && s.botaoPrincipal,
                     principal && destrutivo && s.botaoDestrutivo,
                     hovered && s.botaoHover,
@@ -133,7 +134,8 @@ const s = StyleSheet.create({
   titulo: { fontSize: 18, fontWeight: '600', color: tinta.t900, marginBottom: 8 },
   mensagem: { fontSize: 15, lineHeight: 22, color: tinta.t700 },
   botoes: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 8, marginTop: 20 },
-  botoesEmpilhados: { flexDirection: 'column-reverse', alignItems: 'stretch' },
+  botoesEmpilhados: { flexDirection: 'column-reverse', alignItems: 'stretch', flexWrap: 'nowrap' },
+  botaoEmpilhado: { backgroundColor: papel.veu, width: '100%' },
   botao: { paddingVertical: 10, paddingHorizontal: 18, borderRadius: 10, alignItems: 'center' },
   botaoPrincipal: { backgroundColor: salvia.tinta },
   botaoDestrutivo: { backgroundColor: semantica.erro.tinta },

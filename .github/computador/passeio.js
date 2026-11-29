@@ -103,7 +103,9 @@ const TELAS = [
       await foto(item.replace(/[^\w]+/g, '_'));
       await limpar();
       const voltar = pagina.getByLabel('Voltar').first();
-      if (await voltar.count()) { await voltar.click().catch(() => {}); } else { await pagina.goBack().catch(() => {}); }
+      // Sem pagina.goBack(): o app não usa o histórico do navegador, e voltar
+      // levava a página para about:blank.
+      if (await voltar.count()) await voltar.click().catch(() => {});
       await espera(1500);
     }
   }

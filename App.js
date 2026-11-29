@@ -13,10 +13,12 @@ import { AuthProvider } from './src/contexts/AuthContext';
 import LimiteDeErro from './src/components/LimiteDeErro';
 import { AlertaWebHost, instalarAlertaWeb } from './src/web/AlertaWeb';
 import { LARGURA_MAXIMA_WEB } from './src/web/larguraMaxima';
+import { instalarVoltarDoNavegador } from './src/web/voltarDoNavegador';
 import { papel } from './src/theme';
 
 // Só na versão de computador (no celular não faz nada).
 instalarAlertaWeb();
+instalarVoltarDoNavegador();
 
 // ─── Atualização OTA na PRIMEIRA abertura, não na segunda ───────────────
 //

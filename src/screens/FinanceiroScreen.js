@@ -419,7 +419,6 @@ export default function FinanceiroScreen() {
                 </>
               );
             })()}
-            )}
           </>
         )}
         </Animated.View>

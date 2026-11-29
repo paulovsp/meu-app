@@ -1,9 +1,12 @@
 [inicio] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
 [inicio] console: Failed to load resource: net::ERR_FAILED
 [inicio] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
-[Cobrança] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
-[Cobrança] console: Failed to load resource: net::ERR_FAILED
-[Cobrança] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
+[Entradas] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Entradas] console: Failed to load resource: net::ERR_FAILED
+[Entradas] console: Falha no alerta de atraso: Failed to send a request to the Edge Function
 [Meu perfil] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/renovar-creditos' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested resour
 [Meu perfil] console: Failed to load resource: net::ERR_FAILED
 [Meu perfil] console: Erro ao renovar créditos de IA: Failed to send a request to the Edge Function
+[Início] console: Access to fetch at 'https://iahtyvqjgukdgrftpyxm.supabase.co/functions/v1/enviar-alerta-atraso' from origin 'http://localhost:8080' has been blocked by CORS policy: Response to preflight request doesn't pass access control check: No 'Access-Control-Allow-Origin' header is present on the requested re
+[Início] console: Failed to load resource: net::ERR_FAILED
+[Início] console: Falha no alerta de atraso: Failed to send a request to the Edge Function

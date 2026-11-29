@@ -21,6 +21,8 @@ const TELAS = [
   const pagina = await navegador.newPage({ viewport: { width: 1366, height: 820 } });
   const erros = [];
   let telaAtual = 'inicio';
+  pagina.on('crash', () => erros.push(`[${telaAtual}] A ABA TRAVOU (crash)`));
+  pagina.on('framenavigated', (f) => { if (f === pagina.mainFrame()) console.log(`  (navegou para ${f.url()})`); });
   pagina.on('pageerror', (e) => erros.push(`[${telaAtual}] ERRO: ${e.message}`));
   pagina.on('console', (m) => { if (m.type() === 'error') erros.push(`[${telaAtual}] console: ${m.text().slice(0, 300)}`); });
   let n = 0;
@@ -49,13 +51,17 @@ const TELAS = [
     }
   };
 
-  await pagina.goto(ENDERECO, { waitUntil: 'networkidle' });
-  await espera(1500);
-  const concordo = pagina.getByText('Li e concordo');
-  if (await concordo.count()) { await concordo.click(); await espera(1000); }
-  await foto('entrada');
-  await pagina.getByText('Conhecer o app sem criar conta').click().catch((e) => erros.push(`demo: ${e.message}`));
-  await espera(7000);
+  const entrar = async () => {
+    await pagina.goto(ENDERECO, { waitUntil: 'networkidle' });
+    await espera(1500);
+    const concordo = pagina.getByText('Li e concordo');
+    if (await concordo.count()) { await concordo.click(); await espera(1000); }
+    await pagina.getByText('Conhecer o app sem criar conta').click().catch((e) => erros.push(`demo: ${e.message}`));
+    await espera(7000);
+    const nao = pagina.getByText('Agora não', { exact: true });
+    if (await nao.count()) { await nao.first().click().catch(() => {}); await espera(800); }
+  };
+  await entrar();
   await foto('inicio');
   // Fecha avisos que aparecem ao entrar (janela de confirmação do app).
   for (let i = 0; i < 3; i++) {
@@ -81,6 +87,13 @@ const TELAS = [
     await foto(`modo-${grupo.modo}`);
     for (const item of grupo.itens) {
       telaAtual = item;
+      if (pagina.url() === 'about:blank') {
+        erros.push(`[${item}] a página ficou em branco (about:blank); entrando de novo`);
+        await entrar();
+        await limpar();
+        await pagina.getByText(grupo.modo, { exact: true }).first().click().catch(() => {});
+        await espera(1200);
+      }
       await limpar();
       let alvo = pagina.getByLabel(item, { exact: false }).first();
       if (!(await alvo.count())) alvo = pagina.getByText(item, { exact: true }).first();

@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  FlatList, Alert, ActivityIndicator, Platform, TextInput,
+  FlatList, Alert, ActivityIndicator, Platform, TextInput, Pressable,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
@@ -175,6 +175,56 @@ export default function AnalisantesScreen() {
     }
   }
 
+  // Computador: uma linha por cliente (avatar, nome, um resumo), com a
+  // escolhida marcada; editar e apagar aparecem ao passar o mouse.
+  function renderItemComputador({ item }) {
+    const idade = calcularAnosEMeses(item.nascimento);
+    const tempo = formatarAnosEMeses(calcularAnosEMeses(item.data_inicio));
+    const resumo = [
+      getModalidadeLabel(modalidades[item.id]),
+      idade ? `${idade.anos} ${idade.anos === 1 ? 'ano' : 'anos'}` : null,
+      item.data_paralizacao ? 'análise parada' : tempo ? `em análise há ${tempo}` : null,
+    ].filter(Boolean).join(' · ');
+    const escolhido = selecionado?.id === item.id;
+    return (
+      <Pressable
+        onPress={() => setSelecionadoId(item.id)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: escolhido }}
+        style={({ hovered }) => [styles.linhaPc, hovered && styles.linhaPcHover, escolhido && styles.cardEscolhido]}
+      >
+        {({ hovered }) => (
+          <>
+            <View style={[styles.avatarPc, item.data_paralizacao && styles.avatarPcParado]}>
+              <Text style={styles.avatarPcTxt}>{getInicial(item)}</Text>
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.nomePc, escolhido && { color: '#3A5C4F' }]} numberOfLines={1}>{getNomeExibido(item)}</Text>
+              {resumo ? <Text style={styles.resumoPc} numberOfLines={1}>{resumo}</Text> : null}
+            </View>
+            {hovered || escolhido || removendoId === item.id ? (
+              <View style={styles.acoesPc}>
+                <TouchableOpacity style={styles.actionBtn} onPress={() => irParaFormulario(item)} accessibilityLabel={`Editar ficha de ${getNomeExibido(item)}`}>
+                  <Ionicons name="create-outline" size={17} color="#497363" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.actionBtn}
+                  onPress={() => confirmarDelecao(item.id, getNomeExibido(item))}
+                  disabled={removendoId === item.id}
+                  accessibilityLabel={`Apagar ${getNomeExibido(item)}`}
+                >
+                  {removendoId === item.id
+                    ? <ActivityIndicator size="small" color="#975451" />
+                    : <Ionicons name="trash-outline" size={17} color="#975451" />}
+                </TouchableOpacity>
+              </View>
+            ) : null}
+          </>
+        )}
+      </Pressable>
+    );
+  }
+
   function renderItem({ item }) {
     const idadeTexto = formatarAnosEMeses(calcularAnosEMeses(item.nascimento));
     const tempoAnaliseTexto = formatarAnosEMeses(calcularAnosEMeses(item.data_inicio));
@@ -262,13 +312,13 @@ export default function AnalisantesScreen() {
           style={[styles.abaBtn, aba === 'analisantes' && styles.abaBtnAtiva]}
           onPress={() => setAba('analisantes')}
         >
-          <Text style={[styles.abaBtnText, aba === 'analisantes' && styles.abaBtnTextAtiva]}>Analisantes</Text>
+          <Text style={[styles.abaBtnText, aba === 'analisantes' && styles.abaBtnTextAtiva]}>{COMPUTADOR ? `Analisantes (${pacientes.filter((p) => p.eh_analisante !== false).length})` : 'Analisantes'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.abaBtn, aba === 'supervisionandos' && styles.abaBtnAtiva]}
           onPress={() => setAba('supervisionandos')}
         >
-          <Text style={[styles.abaBtnText, aba === 'supervisionandos' && styles.abaBtnTextAtiva]}>Supervisionandos</Text>
+          <Text style={[styles.abaBtnText, aba === 'supervisionandos' && styles.abaBtnTextAtiva]}>{COMPUTADOR ? `Supervisionandos (${pacientes.filter((p) => p.eh_supervisionando === true).length})` : 'Supervisionandos'}</Text>
         </TouchableOpacity>
       </View>
 
@@ -292,7 +342,7 @@ export default function AnalisantesScreen() {
         <FlatList
           data={listaFiltrada}
           keyExtractor={(item) => item.id.toString()}
-          renderItem={renderItem}
+          renderItem={COMPUTADOR ? renderItemComputador : renderItem}
           contentContainerStyle={[styles.list, COMPUTADOR && styles.listComputador, { paddingBottom: insets.bottom + 16 }]}
         />
       )}
@@ -344,6 +394,17 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   cardEscolhido: { backgroundColor: '#E4EFE9' },
+  linhaPc: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 10,
+    borderRadius: 8, cursor: 'pointer', minHeight: 56,
+  },
+  linhaPcHover: { backgroundColor: '#F1EDE5' },
+  avatarPc: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#497363', alignItems: 'center', justifyContent: 'center' },
+  avatarPcParado: { backgroundColor: '#A9A299' },
+  avatarPcTxt: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  nomePc: { fontSize: 15, fontWeight: '600', color: '#302C28' },
+  resumoPc: { fontSize: 12.5, color: '#756E66', marginTop: 1 },
+  acoesPc: { flexDirection: 'row', gap: 2 },
   headerAcaoBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   abas: {
     flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12,

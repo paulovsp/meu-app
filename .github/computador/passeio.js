@@ -141,6 +141,21 @@ const MENU = [
     await foto(nome);
     await limpar();
   }
+  // Busca: digita uma palavra e procura; depois a aba de temas.
+  telaAtual = 'Busca_resultado';
+  await limpar();
+  await menu.getByText('Busca Dr.Sig', { exact: true }).first().click().catch(() => {});
+  await espera(3500);
+  const campoBusca = pagina.getByPlaceholder('Palavra, "expressão", tema...').first();
+  if (await campoBusca.count()) {
+    await campoBusca.fill('sonho');
+    await campoBusca.press('Enter');
+    await espera(4000);
+    await foto('Busca_resultado');
+    const temas = pagina.getByText('Temas', { exact: true }).first();
+    if (await temas.count()) { await temas.click().catch(() => {}); await espera(3000); await foto('Busca_temas'); }
+  } else erros.push('[Busca] campo de busca não encontrado');
+
   // O Voltar da barra de cima leva de volta à tela anterior.
   telaAtual = 'Voltar';
   const voltar = pagina.getByText('Voltar', { exact: true }).first();

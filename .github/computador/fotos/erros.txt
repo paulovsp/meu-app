@@ -1,7 +1,1 @@
-[Registro_escolhido] console: Error: Minified React error #185; visit https://react.dev/errors/185 for the full message or use the non-minified dev environment for full errors and additional helpful warnings.
-    at Qr (http://localhost:8080/_expo/static/js/web/index-1b0639c02b547bbd3fc9e8e38c078c7d.js:410:33378)
-    at jr (http
-[Relatorios_escolhido] menu: locator.click: Timeout 8000ms exceeded.
-[Relatorios_escolhido] botão "Anna O." não encontrado
-[Voltar] botão Voltar não encontrado
-[Início] nenhuma sessão a confirmar na lista
+nenhum erro

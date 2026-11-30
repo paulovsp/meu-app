@@ -1,0 +1,9 @@
+> Project export: static
+- Preparing project
+- Creating deployment
+The upload encountered an error but is still retrying: Failed to upload worker
+SyntaxError: Unexpected token 'o', "no healthy upstream" is not valid JSON
+✖ Failed to create deployment
+Failed to upload worker
+SyntaxError: Unexpected token 'o', "no healthy upstream" is not valid JSON
+    Error: deploy command failed.

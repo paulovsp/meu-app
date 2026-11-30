@@ -81,7 +81,7 @@ jobs:
             exit 1
           fi
           supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
-          supabase db push --linked --password "$SUPABASE_DB_PASSWORD"
+          supabase db push --linked --password "$SUPABASE_DB_PASSWORD" --yes
 
       # ---------- Funções ----------
       - name: Publicar funções
@@ -100,7 +100,7 @@ jobs:
               echo "Função '$f' não existe em supabase/functions."
               exit 1
             fi
-            supabase functions deploy "$f" --project-ref "$SUPABASE_PROJECT_REF" --use-api
+            supabase functions deploy "$f" --project-ref "$SUPABASE_PROJECT_REF" --use-api --yes
           done
 
       # ---------- OTA ----------

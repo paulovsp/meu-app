@@ -4,6 +4,7 @@ import {
   Keyboard, ScrollView, Alert, Platform,
   StatusBar, Modal, ActivityIndicator,
 } from 'react-native';
+import PainelEntrada from '../components/PainelEntrada';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
@@ -223,6 +224,7 @@ export default function LoginScreen({ navigation }) {
     <SafeAreaView style={s.safe}>
       <StatusBar barStyle="light-content" backgroundColor={COLORS.accent} />
 
+      {Platform.OS === 'web' ? null : (
       <View style={s.headerWrap}>
         <HeaderWave />
         <View style={s.headerContent}>
@@ -230,7 +232,9 @@ export default function LoginScreen({ navigation }) {
           <Text style={s.appSub}>O seu Assistente Clínico</Text>
         </View>
       </View>
+      )}
 
+      <PainelEntrada>
       <View style={{ flex: 1, paddingBottom: alturaTeclado }}>
         <ScrollView
           ref={rolagemRef}
@@ -276,6 +280,8 @@ export default function LoginScreen({ navigation }) {
               placeholder="Sua senha"
               placeholderTextColor="#756E66"
               secureTextEntry={!mostrarSenha}
+              // Computador: Enter na senha entra.
+              onSubmitEditing={Platform.OS === 'web' ? handleEntrar : undefined}
             />
             <TouchableOpacity style={s.olhoBtn} onPress={() => setMostrarSenha((v) => !v)}>
               <Ionicons name={mostrarSenha ? 'eye-off-outline' : 'eye-outline'} size={22} color={COLORS.textMid} />
@@ -329,6 +335,7 @@ export default function LoginScreen({ navigation }) {
           </View>
         </ScrollView>
       </View>
+      </PainelEntrada>
 
       <Modal
         visible={modalEsqueciVisivel}

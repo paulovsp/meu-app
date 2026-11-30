@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView, ScrollView, Alert,
   StatusBar, Platform,
 } from 'react-native';
+import PainelEntrada from '../components/PainelEntrada';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
@@ -243,6 +244,7 @@ export default function CadastroScreen({ navigation }) {
     <SafeAreaView style={s.safe}>
       <StatusBar barStyle="light-content" backgroundColor={COLORS.accent} />
 
+      {Platform.OS === 'web' ? null : (
       <View style={s.headerWrap}>
         <HeaderWave />
         <View style={s.headerContent}>
@@ -250,7 +252,9 @@ export default function CadastroScreen({ navigation }) {
           <Text style={s.appSub}>O seu Assistente Clínico</Text>
         </View>
       </View>
+      )}
 
+      <PainelEntrada>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior="padding"
@@ -426,6 +430,7 @@ export default function CadastroScreen({ navigation }) {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
+      </PainelEntrada>
     </SafeAreaView>
   );
 }

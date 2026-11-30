@@ -13,7 +13,7 @@ import { useState, useCallback } from 'react';
 import { View, Text, ScrollView, Pressable, Alert } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { getRecebimentosDoMes, salvarConfiguracaoFiscal, formatarMoeda } from '../services/database';
+import { getRecebimentosDoMes, salvarConfiguracaoFiscal, formatarMoeda, valorEntradaDoMes } from '../services/database';
 import { emitirParaPaciente, composePeriodoMensal, MESES_LABEL } from '../services/fiscalEmissao';
 import { supabase } from '../services/supabase';
 import { useAuth } from '../contexts/AuthContext';
@@ -129,14 +129,18 @@ export default function FiscalScreen() {
               ]} />
               {lista.map((r) => {
                 const freq = r.fiscal_frequencia_automatica;
+                const valorMes = valorEntradaDoMes(r);
+                const forma = r.tipo_cobranca === 'por_sessao' ? 'por sessão' : 'mensal';
                 return (
                   <View key={r.patient_id} style={u.linha}>
                     <View style={{ flex: 3, minWidth: 0 }}>
                       <Text style={u.nome} numberOfLines={1}>{r.nome}</Text>
-                      <Text style={u.detalhe}>{formatarMoeda(r.valorPrevisto)} · {r.tipo_cobranca === 'por_sessao' ? 'por sessão' : 'mensal'}</Text>
+                      <Text style={u.detalhe}>{valorMes > 0 ? `${formatarMoeda(valorMes)} no mês` : 'Nada a cobrar neste mês'} · {forma}</Text>
                     </View>
                     <View style={{ width: 150 }}>
-                      <Etiqueta situacao={r.recebido ? 'recebido' : 'em_dia'} texto={r.recebido ? 'Recebido' : 'Aguardando'} />
+                      {r.recebido ? <Etiqueta situacao="recebido" texto="Recebido" />
+                        : valorMes > 0 ? <Etiqueta situacao="em_dia" texto="Aguardando" />
+                          : <Etiqueta situacao="nada" texto="Sem valor" />}
                     </View>
                     <View style={{ width: 160 }}>
                       <Segmentos opcoes={TIPOS} valor={r.tipo_emissao_fiscal || 'recibo'} onChange={(t) => mudarTipo(r, t)} />

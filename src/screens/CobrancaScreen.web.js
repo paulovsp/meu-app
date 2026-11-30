@@ -61,6 +61,9 @@ function situacao(item, ano, mes) {
     if (dias === 0) return 'no_dia';
     return dias <= 7 ? 'atrasado' : 'atrasado_grave';
   }
+  // Mensal que cobra as sessões do mês anterior e não teve nenhuma: R$ 0,00
+  // não é atraso, é nada a cobrar.
+  if (!(item.valorPrevisto > 0)) return 'nada';
   if (!item.dia_pagamento) return 'em_dia';
   const dias = diasDesdeVencimento(ano, mes, item.dia_pagamento);
   if (dias < 0) return 'em_dia';
@@ -79,6 +82,9 @@ function vencimento(item, ano, mes) {
     if (!item.primeiraSessaoEmAberto) return 'Sessões quitadas';
     const [, m, d] = item.primeiraSessaoEmAberto.split('-');
     return `Desde a sessão de ${d}/${m}`;
+  }
+  if (!item.recebido && !(item.valorPrevisto > 0)) {
+    return item.competenciaMes != null ? `Nenhuma sessão em ${MESES[item.competenciaMes].toLowerCase()}` : 'Sem valor no mês';
   }
   if (!item.dia_pagamento) return 'Sem dia definido';
   const dia = Math.min(item.dia_pagamento, diasNoMes(ano, mes));
@@ -167,7 +173,7 @@ function Linha({ item, ano, mes, sit, atualizando, onAlternar, onSessoes, onWhat
       <View style={s.acoes}>
         {porSessao ? (
           <Botao pequeno icone="list-outline" texto="Ver sessões" onPress={() => onSessoes(item)} />
-        ) : item.recebido ? (
+        ) : sit === 'nada' ? null : item.recebido ? (
           <Botao pequeno icone="arrow-undo-outline" texto="Desfazer" carregando={atualizando} onPress={() => onAlternar(item)} rotulo={`Desmarcar recebido de ${item.nome}`} />
         ) : (
           <Botao pequeno principal icone="checkmark" texto="Recebido" carregando={atualizando} onPress={() => onAlternar(item)} rotulo={`Marcar recebido de ${item.nome}`} />
@@ -280,7 +286,7 @@ export default function CobrancaScreen() {
 
   const lista = recebimentos || [];
   const comSituacao = lista.map((r) => ({ r, sit: situacao(r, ano, mes) }));
-  const mensais = lista.filter((r) => r.tipo_cobranca !== 'por_sessao' && r.dia_pagamento);
+  const mensais = lista.filter((r) => r.tipo_cobranca !== 'por_sessao' && r.dia_pagamento && (r.recebido || r.valorPrevisto > 0));
 
   const marcas = {};
   mensais.forEach((r) => {

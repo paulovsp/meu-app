@@ -32,7 +32,17 @@ export default function AnalisantesScreen() {
   const [aba, setAba] = useState(route.params?.aba === 'supervisionandos' ? 'supervisionandos' : 'analisantes');
   const [menuAberto, setMenuAberto] = useState(false);
   const [busca, setBusca] = useState('');
-  const [selecionadoId, setSelecionadoId] = useState(null);
+  const [selecionadoId, setSelecionadoId] = useState(route.params?.selecionarId || null);
+  // Computador: outras telas (Entradas, Cobrança, Agenda) abrem a lista já
+  // com a ficha de um cliente escolhida.
+  const pedidoSelecao = route.params?.selecionarId;
+  React.useEffect(() => {
+    if (!pedidoSelecao) return;
+    setSelecionadoId(pedidoSelecao);
+    setBusca('');
+    const p = pacientes.find((x) => x.id === pedidoSelecao);
+    if (p) setAba(p.eh_analisante === false && p.eh_supervisionando ? 'supervisionandos' : 'analisantes');
+  }, [pedidoSelecao, pacientes]);
 
   const termo = busca.trim().toLocaleLowerCase('pt-BR');
   const listaFiltrada = pacientes.filter((p) =>

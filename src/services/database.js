@@ -2681,7 +2681,12 @@ export async function getRecebimentosDoMes(ano, mesIndex) {
   // Cada analisante pode cobrir um mês de competência diferente (quem
   // recebe no começo do mês cobra o mês anterior; quem recebe no fim, o
   // corrente), então as contagens são buscadas por mês, não uma vez só.
-  const mensais = plano.cronogramaRecebimentos.filter((i) => contatos[i.patient_id]);
+  // Quem paga por sessão entra só na lista de baixo, mesmo que a ficha
+  // ainda guarde um "dia de pagamento" de quando pagava por mês. Antes
+  // aparecia duas vezes (na Cobrança e no Fiscal), uma delas com R$ 0,00.
+  const mensais = plano.cronogramaRecebimentos.filter((i) => (
+    contatos[i.patient_id] && contatos[i.patient_id].tipo_cobranca !== 'por_sessao'
+  ));
   const mesesNecessarios = new Map();
   mensais.forEach((item) => {
     const modo = contatos[item.patient_id]?.dia_pagamento_modo || 'dia_fixo';

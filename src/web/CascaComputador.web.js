@@ -158,6 +158,7 @@ function BarraDeCima() {
 // Telas que já têm desenho próprio para o computador e usam a largura toda.
 const TELAS_LARGAS = new Set([
   'Home', 'Patients', 'Agenda', 'Financeiro', 'Cobranca', 'Pagamentos', 'Fiscal',
+  'AddRecord', 'Relatorios', 'RelatoriosGerais', 'Busca', 'Afazeres', 'UserProfile',
 ]);
 
 function rotaAtual() {

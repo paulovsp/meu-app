@@ -828,7 +828,9 @@ export default function PerfilScreen({ navigation }) {
     <SafeAreaView style={st.safe} edges={['bottom']}>
       <CabecalhoTela titulo="Meu Perfil" onVoltar={() => navigation.goBack()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-      <ScrollView contentContainerStyle={st.scrollInner} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[st.scrollInner, COMPUTADOR && st.scrollWeb]} keyboardShouldPersistTaps="handled">
+        <BlocoComputador estilo={st.colunasWeb}>
+        <BlocoComputador estilo={st.colunaEsqWeb}>
         {/* ── Cabeçalho ── */}
         <View style={st.headerMolduraExterna}>
           <View style={st.headerMolduraCentral}>
@@ -984,6 +986,8 @@ export default function PerfilScreen({ navigation }) {
           </TouchableOpacity>
         </View>
 
+        </BlocoComputador>
+        <BlocoComputador estilo={st.colunaDirWeb}>
         {/* ── Dados cadastrais ── */}
         <View style={st.sectionTitleRow}>
           <Text style={st.sectionTitle}>Dados cadastrais</Text>
@@ -1533,6 +1537,8 @@ export default function PerfilScreen({ navigation }) {
             </Text>
           </>
         )}
+        </BlocoComputador>
+        </BlocoComputador>
       </ScrollView>
       </KeyboardAvoidingView>
 
@@ -1613,6 +1619,16 @@ export default function PerfilScreen({ navigation }) {
 // era, só ligava o popup interno.
 //
 // 'sempre' = canal obrigatório, sem interruptor. null = não se aplica.
+
+// No computador a tela se divide em duas colunas: à esquerda a capa e os
+// números da atividade; à direita os dados, o plano e as configurações.
+// No celular estes blocos não existem (só repassam o conteúdo).
+const COMPUTADOR = Platform.OS === 'web';
+function BlocoComputador({ estilo, children }) {
+  if (!COMPUTADOR) return <>{children}</>;
+  return <View style={estilo}>{children}</View>;
+}
+
 const LINHAS_NOTIF = [
   {
     titulo: 'Recebimento em atraso',
@@ -1774,6 +1790,11 @@ const st = StyleSheet.create({
   modalBtnConfirmarText: { fontSize: 15, fontWeight: '500', color: '#FFFFFF', lineHeight: 22 },
   safe: { flex: 1, backgroundColor: '#F7F5F0' },
   scrollInner: { padding: 20, paddingBottom: 50 },
+  // Só no computador.
+  scrollWeb: { maxWidth: 1220, width: '100%', alignSelf: 'center', paddingHorizontal: 28 },
+  colunasWeb: { flexDirection: 'row', flexWrap: 'wrap', gap: 28, alignItems: 'flex-start' },
+  colunaEsqWeb: { flexGrow: 1, flexBasis: 380, maxWidth: 480, minWidth: 0 },
+  colunaDirWeb: { flexGrow: 2, flexBasis: 480, minWidth: 0 },
   loadingWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, gap: 12 },
   erroTitulo: { fontSize: 17, fontWeight: '500', color: '#302C28', textAlign: 'center' },
   erroTexto: { fontSize: 14, color: '#756E66', textAlign: 'center', lineHeight: 20 },

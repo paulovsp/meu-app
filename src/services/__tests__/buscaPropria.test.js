@@ -79,3 +79,22 @@ describe('família de palavras', () => {
     expect(filtrarPalavras(lista, { excluir: ['sonho', 'pai', 'medo', 'chorar'] }).map((x) => x.palavra)).toEqual(['paixão', 'medida', 'escola']);
   });
 });
+
+describe('temas editados pela pessoa', () => {
+  const { combinarTemas } = require('../buscaPropria');
+  const dic = [{ id: 'luto', nome: 'Luto', termos: ['luto'] }, { id: 'pai', nome: 'Pai', termos: ['pai'] }, { id: 'mae', nome: 'Mãe', termos: ['mãe'] }];
+  test('versão dela, escondido e criado por ela', () => {
+    const r = combinarTemas(dic, [
+      { id: 'L1', base_id: 'luto', oculto: false, nome: 'Luto e saudade', termos: ['luto', 'saudade'] },
+      { id: 'L2', base_id: 'pai', oculto: true, nome: 'Pai', termos: [] },
+      { id: 'L3', base_id: null, oculto: false, nome: 'Dinheiro', termos: ['dívida'] },
+    ]);
+    expect(r.dicionario.map((t) => [t.id, t.nome, !!t.editado])).toEqual([['luto', 'Luto e saudade', true], ['mae', 'Mãe', false]]);
+    expect(r.escondidos.map((t) => t.id)).toEqual(['pai']);
+    expect(r.meus.map((t) => [t.id, t.nome, t.meu])).toEqual([['L3', 'Dinheiro', true]]);
+  });
+  test('palavras ignoradas saem da lista', () => {
+    const lista = ['culpa', 'Fulano', 'raiva'].map((palavra) => ({ palavra }));
+    expect(filtrarPalavras(lista, { ignoradas: ['fulano'] }).map((x) => x.palavra)).toEqual(['culpa', 'raiva']);
+  });
+});

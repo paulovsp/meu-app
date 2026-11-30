@@ -10,8 +10,12 @@
 //   • Palavras: as palavras mais frequentes e as que marcam um cliente.
 // Os filtros (clientes, período, tipo) valem para as três.
 //
-// A antiga Busca Dr.Sig, conversa paga com IA, virou ConversaIAScreen.js e
-// abre pelo botão do cabeçalho.
+// A antiga Busca Dr.Sig (conversa paga com IA) saiu do app em 30/11/2026, a
+// pedido do Paulo: a IA fica só nos relatórios, nunca aberta ao usuário.
+//
+// Tudo é editável pela analista: os temas do dicionário (outras palavras,
+// outro nome, esconder, voltar ao original), os temas dela, e as palavras
+// que não quer ver nas listas de palavras.
 //
 // No computador (largura grande), os filtros ficam numa coluna à esquerda.
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -31,7 +35,8 @@ import { GRUPOS_TEMAS, TEMAS_BUSCA } from '../constants/temasBusca';
 import {
   montarArvore, interpretarConsulta, termosDaArvore, separarTrecho, filtrarPalavras,
   buscarRegistros, panoramaDaBusca, palavrasDosRegistros, mapaDeTemas,
-  listarMeusTemas, salvarMeuTema, apagarMeuTema, termosDoTexto,
+  listarMeusTemas, salvarMeuTema, apagarMeuTema, esconderTema, combinarTemas, termosDoTexto,
+  listarIgnoradas, ignorarPalavra, voltarPalavra,
   lerRecentes, guardarRecente, limparRecentes,
   PERIODOS, TIPOS, EXEMPLOS, intervaloDoPeriodo, rotuloMes, mesesContinuos, formatarDia,
 } from '../services/buscaPropria';
@@ -267,19 +272,18 @@ function CartaoResultado({ item, onAbrir, onCliente, mostrarCliente }) {
 
 // ─── Editor de tema ─────────────────────────────────────────────────────
 
-function EditorTema({ tema, onFechar, onSalvo, onApagado }) {
+function EditorTema({ tema, onFechar, onMudou }) {
+  const doDicionario = !!tema?.grupo && !tema?.meu; // tema que vem com o app
   const [nome, setNome] = useState(tema?.nome || '');
   const [termos, setTermos] = useState((tema?.termos || []).join(', '));
   const [salvando, setSalvando] = useState(false);
   const lista = termosDoTexto(termos);
 
-  async function salvar() {
-    if (!nome.trim()) { Alert.alert('Dê um nome ao tema', 'Por exemplo: "Relação com o dinheiro".'); return; }
-    if (lista.length === 0) { Alert.alert('Faltam as palavras', 'Escreva as palavras ou expressões do tema, separadas por vírgula.'); return; }
+  async function executar(acao) {
     setSalvando(true);
     try {
-      const salvo = await salvarMeuTema({ id: tema?.id, nome, termos: lista });
-      onSalvo(salvo);
+      await acao();
+      onMudou();
     } catch (e) {
       Alert.alert('Não foi possível salvar', mensagemDeErro(e, 'Tente de novo.'));
     } finally {
@@ -287,38 +291,69 @@ function EditorTema({ tema, onFechar, onSalvo, onApagado }) {
     }
   }
 
+  function salvar() {
+    if (!nome.trim()) { Alert.alert('Dê um nome ao tema', 'Por exemplo: "Relação com o dinheiro".'); return; }
+    if (lista.length === 0) { Alert.alert('Faltam as palavras', 'Escreva as palavras ou expressões do tema, separadas por vírgula.'); return; }
+    executar(() => salvarMeuTema({
+      linhaId: tema?.linhaId, baseId: doDicionario ? tema.id : null, nome, termos: lista,
+    }));
+  }
+
   function apagar() {
     Alert.alert('Apagar tema?', `"${tema.nome}" sai da sua lista. Os registros não mudam.`, [
       { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Apagar', style: 'destructive',
-        onPress: async () => {
-          try { await apagarMeuTema(tema.id); onApagado(tema.id); } catch (e) {
-            Alert.alert('Não foi possível apagar', mensagemDeErro(e, 'Tente de novo.'));
-          }
-        },
-      },
+      { text: 'Apagar', style: 'destructive', onPress: () => executar(() => apagarMeuTema(tema.linhaId)) },
+    ]);
+  }
+
+  function voltarAoOriginal() {
+    setNome(tema.original.nome);
+    setTermos(tema.original.termos.join(', '));
+    executar(() => apagarMeuTema(tema.linhaId));
+  }
+
+  function esconder() {
+    Alert.alert('Esconder tema?', `"${tema.nome}" sai das listas. Você pode trazê-lo de volta em "Temas escondidos".`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Esconder', onPress: () => executar(() => esconderTema(tema)) },
     ]);
   }
 
   return (
     <Folha
       visivel
-      titulo={tema?.id ? 'Editar tema' : 'Novo tema'}
+      titulo={tema?.id ? (doDicionario ? 'Editar tema do dicionário' : 'Editar tema') : 'Novo tema'}
       onFechar={onFechar}
       rodape={(
         <View style={s.folhaRodape}>
-          {tema?.id ? (
-            <TouchableOpacity onPress={apagar} style={s.botaoTexto}>
-              <Text style={[s.botaoTextoRotulo, { color: semantica.erro.tinta }]}>Apagar</Text>
-            </TouchableOpacity>
-          ) : <View />}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', flex: 1 }}>
+            {tema?.meu ? (
+              <TouchableOpacity onPress={apagar} style={s.botaoTexto}>
+                <Text style={[s.botaoTextoRotulo, { color: semantica.erro.tinta }]}>Apagar</Text>
+              </TouchableOpacity>
+            ) : null}
+            {doDicionario ? (
+              <TouchableOpacity onPress={esconder} style={s.botaoTexto}>
+                <Text style={[s.botaoTextoRotulo, { color: tinta.t500 }]}>Esconder</Text>
+              </TouchableOpacity>
+            ) : null}
+            {doDicionario && tema.editado ? (
+              <TouchableOpacity onPress={voltarAoOriginal} style={s.botaoTexto}>
+                <Text style={[s.botaoTextoRotulo, { color: COR.tinta }]}>Voltar ao original</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
           <TouchableOpacity onPress={salvar} style={s.botao} disabled={salvando}>
             {salvando ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.botaoRotulo}>Salvar</Text>}
           </TouchableOpacity>
         </View>
       )}
     >
+      {doDicionario ? (
+        <Text style={s.ajuda}>
+          Este tema vem com o Dr.Sig. Suas mudanças valem só para você, e você pode voltar ao original quando quiser.
+        </Text>
+      ) : null}
       <Text style={s.rotuloCampo}>Nome</Text>
       <TextInput
         style={s.campo}
@@ -330,7 +365,7 @@ function EditorTema({ tema, onFechar, onSalvo, onApagado }) {
       />
       <Text style={s.rotuloCampo}>Palavras e expressões</Text>
       <TextInput
-        style={[s.campo, { minHeight: 96, textAlignVertical: 'top' }]}
+        style={[s.campo, { minHeight: 120, textAlignVertical: 'top' }]}
         value={termos}
         onChangeText={setTermos}
         placeholder="Separe por vírgula. Ex.: dinheiro, dívida, herança, pagar as contas"
@@ -363,7 +398,9 @@ export default function BuscaScreen() {
   const [aba, setAba] = useState(memoria.aba);
 
   const [pessoas, setPessoas] = useState([]);
-  const [meusTemas, setMeusTemas] = useState([]);
+  const [linhasTemas, setLinhasTemas] = useState([]);
+  const [ignoradas, setIgnoradas] = useState([]);
+  const [editandoPalavras, setEditandoPalavras] = useState(false);
   const [recentes, setRecentes] = useState([]);
 
   const [res, setRes] = useState({ itens: [], total: 0, carregando: false, erro: null, mais: false });
@@ -383,11 +420,34 @@ export default function BuscaScreen() {
 
   useFocusEffect(useCallback(() => {
     listarPacientes().then(setPessoas).catch(() => {});
-    listarMeusTemas().then(setMeusTemas).catch(() => {});
+    listarMeusTemas().then(setLinhasTemas).catch(() => {});
+    listarIgnoradas().then(setIgnoradas).catch(() => {});
     lerRecentes().then(setRecentes);
   }, []));
 
-  const todosTemas = useMemo(() => [...TEMAS_BUSCA, ...meusTemas], [meusTemas]);
+  const { dicionario, escondidos, meus: meusTemas } = useMemo(
+    () => combinarTemas(TEMAS_BUSCA, linhasTemas),
+    [linhasTemas],
+  );
+  const todosTemas = useMemo(() => [...dicionario, ...meusTemas], [dicionario, meusTemas]);
+
+  function recarregarTemas() {
+    listarMeusTemas().then(setLinhasTemas).catch(() => {});
+    setEditor(null);
+  }
+
+  function tirarPalavra(palavra) {
+    setIgnoradas((atual) => [...atual, palavra]);
+    ignorarPalavra(palavra).catch((e) => {
+      setIgnoradas((atual) => atual.filter((x) => x !== palavra));
+      Alert.alert('Não foi possível tirar a palavra', mensagemDeErro(e, 'Tente de novo.'));
+    });
+  }
+
+  function devolverPalavra(palavra) {
+    setIgnoradas((atual) => atual.filter((x) => x !== palavra));
+    voltarPalavra(palavra).catch(() => listarIgnoradas().then(setIgnoradas).catch(() => {}));
+  }
   const temasEscolhidos = useMemo(
     () => temasSel.map((id) => todosTemas.find((t) => t.id === id)).filter(Boolean),
     [temasSel, todosTemas],
@@ -646,7 +706,7 @@ export default function BuscaScreen() {
       <Secao titulo="Busque por tema">
         <Text style={s.ajuda}>Cada tema procura dezenas de palavras ao mesmo tempo.</Text>
         <View style={s.linhaChips}>
-          {TEMAS_BUSCA.slice(0, 14).map((t) => (
+          {dicionario.slice(0, 14).map((t) => (
             <Chip key={t.id} rotulo={t.nome} icone="pricetag-outline" onPress={() => alternarTema(t.id)} />
           ))}
           <Chip rotulo="Todos os temas" icone="apps-outline" onPress={() => setAba('temas')} />
@@ -667,10 +727,6 @@ export default function BuscaScreen() {
           A busca acontece dentro do Dr.Sig: nenhuma anotação sai do sistema, e nada é cobrado.
           Acento, plural e tempo do verbo não importam.
         </Text>
-        <TouchableOpacity style={s.ia} onPress={() => navigation.navigate('BuscaIA')}>
-          <Ionicons name="sparkles-outline" size={16} color={COR.tinta} />
-          <Text style={s.iaTexto}>Quer uma leitura do material? Abrir a Conversa com IA (usa créditos)</Text>
-        </TouchableOpacity>
       </Secao>
     </View>
   );
@@ -684,9 +740,10 @@ export default function BuscaScreen() {
         ...nomesSelecionados,
         ...(panorama.por_cliente || []).map((c) => c.nome),
       ],
+      ignoradas,
       limite: 16,
     });
-  }, [panorama, chaveArvore, nomesSelecionados]);
+  }, [panorama, chaveArvore, nomesSelecionados, ignoradas]);
 
   const meses = useMemo(() => mesesContinuos(panorama?.por_mes || []), [panorama]);
 
@@ -845,6 +902,7 @@ export default function BuscaScreen() {
           <View style={{ flex: 1 }}>
             <Text style={[s.temaNome, ativo && { color: COR.tinta }]} numberOfLines={1}>
               {ativo ? '● ' : ''}{tema.nome}
+              {tema.editado ? <Text style={s.temaEditado}>  · editado por você</Text> : null}
             </Text>
             <Text style={s.temaInfo}>
               {qtd === 0 ? 'Não aparece' : `${qtd} registro${qtd === 1 ? '' : 's'}${dado.clientes > 1 ? ` · ${dado.clientes} clientes` : ''}`}
@@ -853,11 +911,9 @@ export default function BuscaScreen() {
           <View style={s.temaBarraTrilho}>
             <View style={[s.temaBarra, { width: `${max ? (qtd / max) * 100 : 0}%` }]} />
           </View>
-          {tema.meu ? (
-            <TouchableOpacity onPress={() => setEditor(tema)} style={{ padding: 6 }} accessibilityLabel={`Editar ${tema.nome}`}>
-              <Ionicons name="create-outline" size={16} color={tinta.t500} />
-            </TouchableOpacity>
-          ) : null}
+          <TouchableOpacity onPress={() => setEditor(tema)} style={{ padding: 6 }} accessibilityLabel={`Editar ${tema.nome}`}>
+            <Ionicons name="create-outline" size={16} color={tinta.t500} />
+          </TouchableOpacity>
         </TouchableOpacity>
         {qtd > 0 ? (
           <View style={s.temaMeses}>
@@ -924,28 +980,45 @@ export default function BuscaScreen() {
 
       {temasPorGrupo ? GRUPOS_TEMAS.map((g) => (
         <Secao key={g.id} titulo={g.titulo}>
-          {TEMAS_BUSCA.filter((t) => t.grupo === g.id).map((t) => (
+          {dicionario.filter((t) => t.grupo === g.id).map((t) => (
             linhaTema(t, dadosTema.get(t.id), maxTema)
           ))}
         </Secao>
       )) : (
         <Secao titulo="Dicionário do Dr.Sig">
-          {[...TEMAS_BUSCA]
+          <Text style={s.ajuda}>Toque no lápis para acrescentar ou tirar palavras de um tema, mudar o nome ou escondê-lo.</Text>
+          {[...dicionario]
             .sort((a, b) => (dadosTema.get(b.id)?.registros || 0) - (dadosTema.get(a.id)?.registros || 0))
             .map((t) => linhaTema(t, dadosTema.get(t.id), maxTema))}
         </Secao>
       )}
+
+      {escondidos.length ? (
+        <Secao titulo="Temas escondidos">
+          <Text style={s.ajuda}>Toque para mostrar de novo.</Text>
+          <View style={s.linhaChips}>
+            {escondidos.map((t) => (
+              <Chip
+                key={t.id}
+                rotulo={t.nome}
+                icone="eye-outline"
+                onPress={() => apagarMeuTema(t.linhaId).then(recarregarTemas).catch(() => {})}
+              />
+            ))}
+          </View>
+        </Secao>
+      ) : null}
     </View>
   );
 
   // ── Aba Palavras ──
   const listaFreq = useMemo(
-    () => filtrarPalavras(palavras?.frequentes, { excluir: nomesSelecionados, limite: 40 }),
-    [palavras, nomesSelecionados],
+    () => filtrarPalavras(palavras?.frequentes, { excluir: nomesSelecionados, ignoradas, limite: 40 }),
+    [palavras, nomesSelecionados, ignoradas],
   );
   const listaMarc = useMemo(
-    () => filtrarPalavras(palavras?.marcantes, { excluir: nomesSelecionados, limite: 30 }),
-    [palavras, nomesSelecionados],
+    () => filtrarPalavras(palavras?.marcantes, { excluir: nomesSelecionados, ignoradas, limite: 30 }),
+    [palavras, nomesSelecionados, ignoradas],
   );
 
   function nuvemPalavras(lista, campo) {
@@ -956,11 +1029,18 @@ export default function BuscaScreen() {
         {lista.map((p) => {
           const peso = (Number(p[campo]) || 0) / max;
           return (
-            <TouchableOpacity key={p.palavra} onPress={() => buscarPalavra(p.palavra)} style={s.nuvemItem}>
+            <TouchableOpacity
+              key={p.palavra}
+              onPress={() => (editandoPalavras ? tirarPalavra(p.palavra) : buscarPalavra(p.palavra))}
+              style={[s.nuvemItem, editandoPalavras && s.nuvemItemEditando]}
+              accessibilityLabel={editandoPalavras ? `Tirar ${p.palavra} da lista` : `Buscar ${p.palavra}`}
+            >
               <Text style={[s.nuvemPalavra, { fontSize: 13 + Math.round(peso * 9), opacity: 0.6 + 0.4 * peso }]}>
                 {p.palavra}
               </Text>
-              <Text style={s.nuvemQtd}>{campo === 'forca' ? `${p.forca}×` : p.vezes}</Text>
+              {editandoPalavras
+                ? <Ionicons name="close-circle" size={14} color={semantica.erro.tinta} />
+                : <Text style={s.nuvemQtd}>{campo === 'forca' ? `${p.forca}×` : p.vezes}</Text>}
             </TouchableOpacity>
           );
         })}
@@ -975,9 +1055,27 @@ export default function BuscaScreen() {
           {pacientes.length === 0
             ? 'Palavras de todos os registros. Escolha um cliente para ver as palavras que marcam aquela análise.'
             : `Palavras dos registros de ${rotuloClientes}${periodo !== 'tudo' ? ` (${rotuloPeriodo.toLowerCase()})` : ''}.`}
-          {' '}Toque numa palavra para buscá-la.
+          {' '}{editandoPalavras
+            ? 'Toque numa palavra para tirá-la das listas.'
+            : 'Toque numa palavra para buscá-la.'}
         </Text>
-        {carregandoAba ? <ActivityIndicator style={{ marginTop: 8 }} color={COR.tinta} /> : null}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.filtrosLinha}>
+          <Chip rotulo="Consultório inteiro" icone="business-outline" ativo={pacientes.length === 0} onPress={() => setPacientes([])} />
+          {pessoas.map((p) => (
+            <Chip key={p.id} rotulo={p.nome} ativo={pacientes.length === 1 && pacientes[0] === p.id} onPress={() => setPacientes([p.id])} />
+          ))}
+        </ScrollView>
+        <View style={s.ordemLinha}>
+          <TouchableOpacity
+            onPress={() => setEditandoPalavras((v) => !v)}
+            style={[s.ordemOpcao, editandoPalavras && s.ordemOpcaoAtiva, s.resumoAcao]}
+          >
+            <Ionicons name={editandoPalavras ? 'checkmark' : 'create-outline'} size={14} color={COR.tinta} />
+            <Text style={[s.ordemTexto, s.ordemTextoAtivo]}>{editandoPalavras ? 'Pronto' : 'Editar listas'}</Text>
+          </TouchableOpacity>
+          <View style={{ flex: 1 }} />
+          {carregandoAba ? <ActivityIndicator size="small" color={COR.tinta} /> : null}
+        </View>
       </Secao>
       {palavras && pacientes.length > 0 ? (
         <Secao titulo="O que marca este material">
@@ -994,6 +1092,17 @@ export default function BuscaScreen() {
             Em {palavras.registros} registro{palavras.registros === 1 ? '' : 's'}, sem as palavras comuns da fala. O número é quantas vezes aparece.
           </Text>
           {nuvemPalavras(listaFreq, 'vezes')}
+        </Secao>
+      ) : null}
+      {ignoradas.length && (editandoPalavras || aba === 'palavras') ? (
+        <Secao titulo="Palavras tiradas das listas">
+          <Text style={s.ajuda}>
+            Não aparecem nas listas de palavras nem em "Aparece junto", mas continuam sendo achadas
+            pela busca. Toque para devolver.
+          </Text>
+          <View style={s.linhaChips}>
+            {ignoradas.map((w) => <Chip key={w} rotulo={w} icone="arrow-undo-outline" onPress={() => devolverPalavra(w)} />)}
+          </View>
         </Secao>
       ) : null}
     </View>
@@ -1071,11 +1180,6 @@ export default function BuscaScreen() {
       <CabecalhoTela
         titulo="Busca Dr.Sig"
         onVoltar={() => navigation.goBack()}
-        acoes={(
-          <TouchableOpacity onPress={() => navigation.navigate('BuscaIA')} style={{ padding: 6 }} accessibilityLabel="Conversa com IA">
-            <Ionicons name="sparkles-outline" size={20} color="#FFFFFF" />
-          </TouchableOpacity>
-        )}
       />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
         <View style={largo ? s.largoLinha : { flex: 1 }}>
@@ -1149,15 +1253,7 @@ export default function BuscaScreen() {
         <EditorTema
           tema={editor}
           onFechar={() => setEditor(null)}
-          onSalvo={(t) => {
-            setMeusTemas((atual) => [...atual.filter((x) => x.id !== t.id), t].sort((a, b) => a.nome.localeCompare(b.nome)));
-            setEditor(null);
-          }}
-          onApagado={(id) => {
-            setMeusTemas((atual) => atual.filter((x) => x.id !== id));
-            setTemasSel((atual) => atual.filter((x) => x !== id));
-            setEditor(null);
-          }}
+          onMudou={recarregarTemas}
         />
       ) : null}
     </SafeAreaView>
@@ -1224,11 +1320,6 @@ const s = StyleSheet.create({
   exemploTexto: { fontSize: 15, color: COR.tinta, fontWeight: '700', lineHeight: 21 },
   exemploExplica: { fontSize: 13, color: tinta.t500, lineHeight: 18 },
   rodapeTexto: { fontSize: 13, color: tinta.t500, lineHeight: 19 },
-  ia: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4,
-    padding: 12, borderRadius: 12, backgroundColor: COR.veu,
-  },
-  iaTexto: { flex: 1, fontSize: 13, color: COR.tinta, fontWeight: '600', lineHeight: 18 },
 
   cartao: {
     backgroundColor: papel.alto, borderRadius: 14, padding: 14, marginTop: 10,
@@ -1283,6 +1374,7 @@ const s = StyleSheet.create({
   temaLinha: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: papel.linha, gap: 6 },
   temaCabeca: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   temaNome: { fontSize: 14, fontWeight: '700', color: tinta.t900, lineHeight: 19 },
+  temaEditado: { fontSize: 11, color: COR.tinta, fontWeight: '600' },
   temaInfo: { fontSize: 12, color: tinta.t500, lineHeight: 16 },
   temaBarraTrilho: { width: 90, height: 8, borderRadius: 4, backgroundColor: papel.veu, overflow: 'hidden' },
   temaBarra: { height: 8, borderRadius: 4, backgroundColor: '#A99FD0' },
@@ -1292,6 +1384,7 @@ const s = StyleSheet.create({
   nuvem: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 14, rowGap: 6 },
   nuvemItem: { flexDirection: 'row', alignItems: 'baseline', gap: 3, paddingVertical: 2 },
   nuvemPalavra: { color: COR.tinta, fontWeight: '700' },
+  nuvemItemEditando: { backgroundColor: semantica.erro.veu, borderRadius: 8, paddingHorizontal: 6 },
   nuvemQtd: { fontSize: 10, color: tinta.t400, fontWeight: '700' },
 
   folhaFundo: { flex: 1, backgroundColor: 'rgba(48,44,40,0.35)', justifyContent: 'flex-end', alignItems: 'center' },

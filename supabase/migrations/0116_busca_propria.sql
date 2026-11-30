@@ -594,16 +594,27 @@ end;
 $$;
 
 -- ─── Meus temas ─────────────────────────────────────────────────────────
--- Temas que a própria analista cria (nome + palavras e expressões), ao
--- lado do dicionário que vem com o app.
+-- Temas que a própria analista cria (nome + palavras e expressões), e as
+-- mudanças dela nos temas do dicionário que vem com o app
+-- (src/constants/temasBusca.js):
+--   • base_id nulo  → tema criado por ela;
+--   • base_id = id de um tema do dicionário → a versão dela daquele tema
+--     (outro nome, outras palavras), ou o tema escondido (oculto = true).
+--     Apagar a linha devolve o tema original.
 create table if not exists public.busca_temas (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  base_id text check (base_id is null or char_length(base_id) between 1 and 40),
+  oculto boolean not null default false,
   nome text not null check (char_length(trim(nome)) between 1 and 60),
-  termos text[] not null check (cardinality(termos) between 1 and 80),
+  termos text[] not null check (cardinality(termos) <= 80),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint busca_temas_tem_termos check (oculto or cardinality(termos) >= 1),
+  constraint busca_temas_so_dicionario_esconde check (not oculto or base_id is not null)
 );
+create unique index if not exists busca_temas_base_unica
+  on public.busca_temas(user_id, base_id) where base_id is not null;
 create index if not exists busca_temas_user_id_idx on public.busca_temas(user_id);
 
 alter table public.busca_temas enable row level security;
@@ -634,6 +645,39 @@ create policy "demo_sem_delete" on public.busca_temas as restrictive
 
 revoke all on public.busca_temas from anon;
 grant select, insert, update, delete on public.busca_temas to authenticated;
+
+-- ─── Palavras ignoradas ─────────────────────────────────────────────────
+-- Palavras que a analista tirou das listas de "mais frequentes", "o que
+-- marca" e "aparece junto" (ex.: um nome próprio, um cacoete de escrita).
+-- Só esconde da lista: a busca por elas continua funcionando.
+create table if not exists public.busca_palavras_ignoradas (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  palavra text not null check (char_length(palavra) between 1 and 60),
+  created_at timestamptz not null default now(),
+  primary key (user_id, palavra)
+);
+
+alter table public.busca_palavras_ignoradas enable row level security;
+
+drop policy if exists "busca_ignoradas_select_own" on public.busca_palavras_ignoradas;
+create policy "busca_ignoradas_select_own" on public.busca_palavras_ignoradas
+  for select to authenticated using (user_id = auth.uid());
+drop policy if exists "busca_ignoradas_insert_own" on public.busca_palavras_ignoradas;
+create policy "busca_ignoradas_insert_own" on public.busca_palavras_ignoradas
+  for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists "busca_ignoradas_delete_own" on public.busca_palavras_ignoradas;
+create policy "busca_ignoradas_delete_own" on public.busca_palavras_ignoradas
+  for delete to authenticated using (user_id = auth.uid());
+
+drop policy if exists "demo_sem_insert" on public.busca_palavras_ignoradas;
+create policy "demo_sem_insert" on public.busca_palavras_ignoradas as restrictive
+  for insert to authenticated with check (not public.eh_conta_demonstracao());
+drop policy if exists "demo_sem_delete" on public.busca_palavras_ignoradas;
+create policy "demo_sem_delete" on public.busca_palavras_ignoradas as restrictive
+  for delete to authenticated using (not public.eh_conta_demonstracao());
+
+revoke all on public.busca_palavras_ignoradas from anon;
+grant select, insert, delete on public.busca_palavras_ignoradas to authenticated;
 
 -- ─── Quem pode chamar ───────────────────────────────────────────────────
 -- Só quem está logado (padrão da 0102: revoga de PUBLIC e devolve).

@@ -214,14 +214,17 @@ function parecidas(a, b) {
 }
 
 /** Tira palavras comuns, nomes de clientes e as palavras já buscadas. */
-export function filtrarPalavras(lista, { excluir = [], limite = 24 } = {}) {
+export { normalizar };
+
+export function filtrarPalavras(lista, { excluir = [], ignoradas = [], limite = 24 } = {}) {
+  const ignoradasN = new Set(ignoradas.map(normalizar));
   const fora = new Set();
   excluir.forEach((x) => normalizar(x).split(/[^a-z0-9]+/).filter(Boolean).forEach((p) => fora.add(p)));
   const saida = [];
   const vistas = new Set();
   for (const item of lista || []) {
     const n = normalizar(item.palavra);
-    if (n.length < 4 || COMUNS_NORMALIZADAS.has(n) || fora.has(n) || vistas.has(n)) continue;
+    if (n.length < 4 || COMUNS_NORMALIZADAS.has(n) || ignoradasN.has(n) || fora.has(n) || vistas.has(n)) continue;
     // "mãe" buscada também tira "mães"; "chorar" tira "chorou"
     if ([...fora].some((f) => parecidas(f, n))) continue;
     vistas.add(n);
@@ -368,30 +371,89 @@ export function termosDoTexto(texto) {
     .slice(0, 80);
 }
 
+/** Todas as linhas de busca_temas da pessoa: temas dela e mudanças nos do dicionário. */
 export async function listarMeusTemas() {
   const { supabase } = require('./supabase');
   const { data, error } = await supabase
     .from('busca_temas')
-    .select('id, nome, termos')
+    .select('id, base_id, oculto, nome, termos')
     .order('nome', { ascending: true });
   if (error) throw error;
-  return (data || []).map((t) => ({ ...t, grupo: 'meus', meu: true }));
+  return data || [];
 }
 
-export async function salvarMeuTema({ id, nome, termos }) {
+/**
+ * Junta o dicionário do app com as linhas da pessoa.
+ * → dicionario: temas do app como ela os vê (editado: tem versão dela);
+ *   escondidos: temas do app que ela escondeu;
+ *   meus: temas criados por ela.
+ * Todo tema traz `linhaId` quando há linha dela no banco.
+ */
+export function combinarTemas(dicionario, linhas = []) {
+  const porBase = new Map(linhas.filter((l) => l.base_id).map((l) => [l.base_id, l]));
+  const visiveis = [];
+  const escondidos = [];
+  for (const t of dicionario) {
+    const l = porBase.get(t.id);
+    if (!l) { visiveis.push(t); continue; }
+    if (l.oculto) { escondidos.push({ ...t, linhaId: l.id }); continue; }
+    visiveis.push({ ...t, nome: l.nome, termos: l.termos, editado: true, linhaId: l.id, original: t });
+  }
+  const meus = linhas
+    .filter((l) => !l.base_id)
+    .map((l) => ({ id: l.id, linhaId: l.id, nome: l.nome, termos: l.termos, grupo: 'meus', meu: true }));
+  return { dicionario: visiveis, escondidos, meus };
+}
+
+/** Salva um tema dela (sem baseId) ou a versão dela de um tema do dicionário (com baseId). */
+export async function salvarMeuTema({ linhaId, baseId = null, nome, termos }) {
   const { supabase } = require('./supabase');
-  const linha = { nome: nome.trim().slice(0, 60), termos, updated_at: new Date().toISOString() };
-  const consulta = id
-    ? supabase.from('busca_temas').update(linha).eq('id', id)
-    : supabase.from('busca_temas').insert(linha);
-  const { data, error } = await consulta.select('id, nome, termos').single();
+  const linha = { nome: nome.trim().slice(0, 60), termos, oculto: false, updated_at: new Date().toISOString() };
+  const consulta = linhaId
+    ? supabase.from('busca_temas').update(linha).eq('id', linhaId)
+    : supabase.from('busca_temas').insert({ ...linha, base_id: baseId });
+  const { data, error } = await consulta.select('id, base_id, oculto, nome, termos').single();
   if (error) throw error;
-  return { ...data, grupo: 'meus', meu: true };
+  return data;
 }
 
-export async function apagarMeuTema(id) {
+/** Esconde um tema do dicionário (fica na lista "escondidos", para voltar). */
+export async function esconderTema(tema) {
   const { supabase } = require('./supabase');
-  const { error } = await supabase.from('busca_temas').delete().eq('id', id);
+  const linha = { nome: tema.nome.slice(0, 60), termos: [], oculto: true, updated_at: new Date().toISOString() };
+  const consulta = tema.linhaId
+    ? supabase.from('busca_temas').update(linha).eq('id', tema.linhaId)
+    : supabase.from('busca_temas').insert({ ...linha, base_id: tema.id });
+  const { data, error } = await consulta.select('id, base_id, oculto, nome, termos').single();
+  if (error) throw error;
+  return data;
+}
+
+/** Apaga a linha: tema dela some; tema do dicionário volta ao original. */
+export async function apagarMeuTema(linhaId) {
+  const { supabase } = require('./supabase');
+  const { error } = await supabase.from('busca_temas').delete().eq('id', linhaId);
+  if (error) throw error;
+}
+
+// ─── Palavras ignoradas ─────────────────────────────────────────────────
+
+export async function listarIgnoradas() {
+  const { supabase } = require('./supabase');
+  const { data, error } = await supabase.from('busca_palavras_ignoradas').select('palavra').order('palavra');
+  if (error) throw error;
+  return (data || []).map((x) => x.palavra);
+}
+
+export async function ignorarPalavra(palavra) {
+  const { supabase } = require('./supabase');
+  const { error } = await supabase.from('busca_palavras_ignoradas').insert({ palavra: palavra.trim().toLowerCase() });
+  if (error && error.code !== '23505') throw error;
+}
+
+export async function voltarPalavra(palavra) {
+  const { supabase } = require('./supabase');
+  const { error } = await supabase.from('busca_palavras_ignoradas').delete().eq('palavra', palavra);
   if (error) throw error;
 }
 

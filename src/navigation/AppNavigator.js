@@ -18,6 +18,7 @@ import InicioScreen from '../screens/InicioScreen';
 // Analisantes
 import AnalisantesScreen from '../screens/AnalisantesScreen';
 import BuscaScreen from '../screens/BuscaScreen';
+import ConversaIAScreen from '../screens/ConversaIAScreen';
 import FormularioAnalisanteScreen from '../screens/FormularioAnalisanteScreen';
 import DetalheAnalisanteScreen from '../screens/DetalheAnalisanteScreen';
 
@@ -98,6 +99,12 @@ function AppStackNavigator() {
         name="Busca"
         component={BuscaScreen}
         options={{ title: 'Busca Dr.Sig' }}
+      />
+
+      <Stack.Screen
+        name="BuscaIA"
+        component={ConversaIAScreen}
+        options={{ title: 'Conversa com IA' }}
       />
 
       <Stack.Screen name="PatientForm" component={FormularioAnalisanteScreen} />

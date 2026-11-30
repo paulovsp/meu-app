@@ -32,7 +32,7 @@ export const MOTIVO_DEMONSTRACAO = 'demonstracao';
 // telas do app — por isso as duas mensagens apontam para uma tela do
 // próprio app, e é lá que a ponte pra fora existe.
 export const MENSAGEM_SEM_CREDITOS =
-  'Seus créditos de IA acabaram. Os relatórios por IA e a Busca Dr.Sig ficam ' +
+  'Seus créditos de IA acabaram. Os relatórios por IA e a Conversa com IA ficam ' +
   'indisponíveis até você recarregar — o resto do app continua funcionando normalmente, ' +
   'e nada do que você já registrou foi afetado.\n\n' +
   'Para recarregar, abra Meu Perfil › Créditos de IA e peça o link por e-mail.';
@@ -41,7 +41,7 @@ export const MENSAGEM_SEM_CREDITOS =
 // dono, pago por token e por minuto), e esta é a explicação que a pessoa
 // vê antes de tentar.
 export const MENSAGEM_DEMONSTRACAO_SEM_IA =
-  'No consultório de demonstração os recursos de IA — relatórios e a Busca Dr.Sig — ' +
+  'No consultório de demonstração os recursos de IA — relatórios e a Conversa com IA — ' +
   'ficam desligados. Dá para ver os registros e os relatórios já gerados; para usar a ' +
   'IA com os seus próprios analisantes, crie a sua conta.';
 

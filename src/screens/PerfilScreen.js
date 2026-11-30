@@ -1295,7 +1295,7 @@ export default function PerfilScreen({ navigation }) {
             </View>
             {Number(user.creditos_ia) <= 0 && (
               <Text style={st.creditosAviso}>
-                Sem créditos — os relatórios por IA e a Busca Dr.Sig ficam bloqueados até recarregar.
+                Sem créditos — os relatórios por IA e a Conversa com IA ficam bloqueados até recarregar. A Busca Dr.Sig continua funcionando.
               </Text>
             )}
 

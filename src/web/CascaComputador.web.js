@@ -214,7 +214,9 @@ export default function CascaComputador({ children }) {
   // Fora da conta (entrar, cadastro, aviso de privacidade): sem menu, e a
   // tela fica na coluna central.
   if (!session) {
-    return <View style={s.colunaSemMenu}>{children}</View>;
+    // Entrada e cadastro ocupam a tela inteira (PainelEntrada divide em duas).
+    const inteira = rota === 'Login' || rota === 'Cadastro';
+    return <View style={inteira ? s.telaInteira : s.colunaSemMenu}>{children}</View>;
   }
 
   const versao = perfil?.assinatura_versao === 'agenda' ? 'agenda' : VERSAO_COMPLETA;
@@ -383,6 +385,7 @@ const s = estilosSemEscala({
   colunaEstreita: {
     maxWidth: LARGURA_MAXIMA_WEB, borderLeftWidth: 1, borderRightWidth: 1, borderColor: papel.linha,
   },
+  telaInteira: { flex: 1, width: '100%', backgroundColor: papel.base, overflow: 'hidden' },
   colunaSemMenu: {
     flex: 1, width: '100%', maxWidth: LARGURA_MAXIMA_WEB, alignSelf: 'center',
     backgroundColor: papel.base, overflow: 'hidden',

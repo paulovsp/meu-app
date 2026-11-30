@@ -61,5 +61,5 @@ const s = estilosSemEscala({
   pontoTxt: { flex: 1, fontSize: 15, color: '#F2F7F4', lineHeight: 22, paddingTop: 7 },
   rodape: { fontSize: 13, color: salvia.suave, marginTop: 48 },
   lado: { flex: 1, alignItems: 'center' },
-  coluna: { flex: 1, width: '100%', maxWidth: 480 },
+  coluna: { flex: 1, width: '100%', maxWidth: 500, paddingTop: 40 },
 });

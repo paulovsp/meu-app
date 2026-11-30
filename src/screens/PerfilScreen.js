@@ -1793,7 +1793,9 @@ const st = StyleSheet.create({
   // Só no computador.
   scrollWeb: { maxWidth: 1220, width: '100%', alignSelf: 'center', paddingHorizontal: 28 },
   colunasWeb: { flexDirection: 'row', flexWrap: 'wrap', gap: 28, alignItems: 'flex-start' },
-  colunaEsqWeb: { flexGrow: 1, flexBasis: 380, maxWidth: 480, minWidth: 0 },
+  // No computador a coluna da esquerda (foto e atividade) acompanha a rolagem,
+  // em vez de deixar um vazio enquanto a da direita desce.
+  colunaEsqWeb: { flexGrow: 1, flexBasis: 380, maxWidth: 480, minWidth: 0, position: 'sticky', top: 0, alignSelf: 'flex-start' },
   colunaDirWeb: { flexGrow: 2, flexBasis: 480, minWidth: 0 },
   loadingWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, gap: 12 },
   erroTitulo: { fontSize: 17, fontWeight: '500', color: '#302C28', textAlign: 'center' },

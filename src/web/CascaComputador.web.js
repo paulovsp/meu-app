@@ -166,6 +166,21 @@ function rotaAtual() {
   return navigationRef.getCurrentRoute()?.name || null;
 }
 
+// O item do menu aceso é o da seção de onde se veio: a primeira tela da
+// pilha depois da Início (Meu perfil › Sessões sem relato acende Meu
+// perfil; Início › Sessões sem relato acende Início).
+function secaoDaPilha() {
+  if (!navigationRef.isReady()) return null;
+  let pilha = navigationRef.getRootState();
+  while (pilha?.routes?.[pilha.index]?.state) pilha = pilha.routes[pilha.index].state;
+  const rotas = (pilha?.routes || []).slice(0, (pilha?.index ?? 0) + 1);
+  for (const r of rotas) {
+    const sec = SECAO_DA_TELA[r.name];
+    if (sec && sec !== 'Home') return sec;
+  }
+  return rotas.length ? 'Home' : null;
+}
+
 function iniciais(nome) {
   return (nome || '?').split(' ').filter(Boolean).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
 }
@@ -188,13 +203,14 @@ function ItemMenu({ item, ativo, travado, onPress }) {
 export default function CascaComputador({ children }) {
   const { session, sairLocalmente } = useAuth();
   const [rota, setRota] = useState(null);
+  const [secaoPilha, setSecaoPilha] = useState(null);
   const [perfil, setPerfil] = useState(null);
   const [instalavel, setInstalavel] = useState(podeInstalar());
 
   useEffect(() => aoMudarConvite(() => setInstalavel(podeInstalar())), []);
 
   useEffect(() => {
-    const atualizar = () => setRota(rotaAtual());
+    const atualizar = () => { setRota(rotaAtual()); setSecaoPilha(secaoDaPilha()); };
     atualizar();
     const tirar = navigationRef.addListener('state', atualizar);
     const t = setInterval(() => { if (navigationRef.isReady()) { atualizar(); clearInterval(t); } }, 200);
@@ -220,7 +236,7 @@ export default function CascaComputador({ children }) {
   }
 
   const versao = perfil?.assinatura_versao === 'agenda' ? 'agenda' : VERSAO_COMPLETA;
-  const secao = SECAO_DA_TELA[rota] || null;
+  const secao = secaoPilha || SECAO_DA_TELA[rota] || null;
   const larga = TELAS_LARGAS.has(rota);
 
   async function abrir(item) {

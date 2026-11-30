@@ -327,7 +327,13 @@ export default function NovoRegistroScreen() {
               placeholder="Escreva aqui…"
               placeholderTextColor={tinta.t400}
               style={[s.texto, { height: alturaTexto }]}
-              onContentSizeChange={(e) => setAlturaTexto(Math.max(420, e.nativeEvent.contentSize.height + 24))}
+              // No navegador a altura medida é a da própria caixa enquanto o texto
+              // cabe: só cresce quando o texto passa do fim (senão crescia sem
+              // parar e a tela travava).
+              onContentSizeChange={(e) => {
+                const h = e.nativeEvent.contentSize.height;
+                setAlturaTexto((a) => (h > a + 2 ? Math.ceil(h) + 40 : a));
+              }}
               accessibilityLabel="Texto do registro"
             />
 

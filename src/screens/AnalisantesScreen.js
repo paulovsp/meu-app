@@ -179,11 +179,12 @@ export default function AnalisantesScreen() {
   // escolhida marcada; editar e apagar aparecem ao passar o mouse.
   function renderItemComputador({ item }) {
     const idade = calcularAnosEMeses(item.nascimento);
-    const tempo = formatarAnosEMeses(calcularAnosEMeses(item.data_inicio));
+    const t = calcularAnosEMeses(item.data_inicio);
+    const tempo = !t ? null : t.anos ? `${t.anos} ${t.anos === 1 ? 'ano' : 'anos'}` : `${t.meses} ${t.meses === 1 ? 'mês' : 'meses'}`;
     const resumo = [
       getModalidadeLabel(modalidades[item.id]),
       idade ? `${idade.anos} ${idade.anos === 1 ? 'ano' : 'anos'}` : null,
-      item.data_paralizacao ? 'análise parada' : tempo ? `em análise há ${tempo}` : null,
+      item.data_paralizacao ? 'análise parada' : tempo ? `${tempo} de análise` : null,
     ].filter(Boolean).join(' · ');
     const escolhido = selecionado?.id === item.id;
     return (

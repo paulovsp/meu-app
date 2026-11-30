@@ -101,14 +101,14 @@ export default function FichaTopo({
       </View>
 
       {paciente.info_relevantes ? (
-        <View style={s.quadro}>
+        <View style={[s.quadro, s.quadroInteiro]}>
           <Text style={s.quadroTitulo}>Informações importantes</Text>
           <Text style={s.info} selectable>{paciente.info_relevantes}</Text>
         </View>
       ) : null}
 
       {historicoParalisacoes.length > 0 ? (
-        <View style={s.quadro}>
+        <View style={[s.quadro, s.quadroInteiro]}>
           <Text style={s.quadroTitulo}>Paralisações ({historicoParalisacoes.length})</Text>
           {historicoParalisacoes.map((p) => (
             <View key={p.id} style={s.periodo}>
@@ -149,6 +149,7 @@ const s = estilosSemEscala({
     flexGrow: 1, flexBasis: 300, backgroundColor: papel.alto, borderRadius: 12,
     borderWidth: 1, borderColor: papel.linha, padding: 18, gap: 12,
   },
+  quadroInteiro: { flexBasis: 'auto', flexGrow: 0 },
   quadroTitulo: { fontSize: 13, fontWeight: '700', color: tinta.t500, textTransform: 'uppercase', letterSpacing: 0.6 },
   quadroVazio: { fontSize: 13, color: tinta.t500 },
   dado: { flexDirection: 'row', gap: 10 },

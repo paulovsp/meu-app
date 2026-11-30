@@ -1,15 +1,6 @@
 > Project export: static
 - Preparing project
 - Creating deployment
-✔ Created deployment
-- Assigning alias computador-teste to deployment
-✔ Assigned alias computador-teste to deployment
-
-🎉 Your deployment is ready
-
-Dashboard       https://expo.dev/projects/d716169f-7f0f-411b-8b58-4bff10d26953/hosting/deployments
-Deployment URL  https://paulovsp-meu-app--oqisk20kwh.expo.app
-Alias URL       https://paulovsp-meu-app--computador-teste.expo.app
-
-🚀 When you are ready to deploy to production:
-  $ eas deploy --prod
+✖ Failed to create deployment
+Failed to upload worker (Internal Error)
+    Error: deploy command failed.

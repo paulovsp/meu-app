@@ -16,7 +16,7 @@ export const CLINICA_BUTTONS = [
   { id: 'record',     icon: 'create-outline',        label: 'Novo registro', screen: 'AddRecord',  corBadge: '#447362', bloqueiaSemAssinatura: true, exigeArquivo: true },
   { id: 'patients',   icon: 'folder-open-outline',   label: 'Clientes',      screen: 'Patients',   corBadge: '#825F4D' },
   { id: 'relatorios', icon: 'document-text-outline', label: 'Relatórios',    screen: 'Relatorios', corBadge: '#776746' },
-  { id: 'busca',      icon: 'sparkles-outline',      label: 'Busca Dr.Sig',  screen: 'Busca',      corBadge: '#675A9A', exigeArquivo: true },
+  { id: 'busca',      icon: 'search-outline',        label: 'Busca Dr.Sig',  screen: 'Busca',      corBadge: '#675A9A', exigeArquivo: true },
 ];
 
 // A aba deixou de se chamar "Administrativo" e virou "Financeiro" — e os

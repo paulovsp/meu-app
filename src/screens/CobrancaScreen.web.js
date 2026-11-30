@@ -84,7 +84,7 @@ function vencimento(item, ano, mes) {
     return `Desde a sessão de ${d}/${m}`;
   }
   if (!item.recebido && !(item.valorPrevisto > 0)) {
-    return item.competenciaMes != null ? `Nenhuma sessão em ${MESES[item.competenciaMes].toLowerCase()}` : 'Sem valor no mês';
+    return item.competenciaMes != null ? `Sem sessão em ${MESES[item.competenciaMes].toLowerCase()}` : 'Sem valor no mês';
   }
   if (!item.dia_pagamento) return 'Sem dia definido';
   const dia = Math.min(item.dia_pagamento, diasNoMes(ano, mes));
@@ -167,7 +167,7 @@ function Linha({ item, ano, mes, sit, atualizando, onAlternar, onSessoes, onWhat
         <Text style={u.nome} numberOfLines={1}>{item.nome}</Text>
         <Text style={u.detalhe} numberOfLines={1}>{referente(item)}</Text>
       </Pressable>
-      <Text style={[s.celula, { width: 170 }]} numberOfLines={1}>{vencimento(item, ano, mes)}</Text>
+      <Text style={[s.celula, { width: 190 }]} numberOfLines={1}>{vencimento(item, ano, mes)}</Text>
       <Text style={[u.valor, { width: 110 }]}>{formatarMoeda(valorEmJogo(item))}</Text>
       <View style={{ width: 118 }}><Etiqueta situacao={sit} /></View>
       <View style={s.acoes}>
@@ -178,8 +178,12 @@ function Linha({ item, ano, mes, sit, atualizando, onAlternar, onSessoes, onWhat
         ) : (
           <Botao pequeno principal icone="checkmark" texto="Recebido" carregando={atualizando} onPress={() => onAlternar(item)} rotulo={`Marcar recebido de ${item.nome}`} />
         )}
-        <Botao pequeno icone="logo-whatsapp" texto="WhatsApp" desabilitado={!podeCobrar} onPress={() => onWhatsapp(item)} rotulo={`Lembrete por WhatsApp para ${item.nome}`} />
-        <Botao pequeno icone="mail-outline" texto="E-mail" desabilitado={!podeCobrar} onPress={() => onEmail(item)} rotulo={`Lembrete por e-mail para ${item.nome}`} />
+        {sit === 'nada' ? null : (
+          <>
+            <Botao pequeno icone="logo-whatsapp" texto="WhatsApp" desabilitado={!podeCobrar} onPress={() => onWhatsapp(item)} rotulo={`Lembrete por WhatsApp para ${item.nome}`} />
+            <Botao pequeno icone="mail-outline" texto="E-mail" desabilitado={!podeCobrar} onPress={() => onEmail(item)} rotulo={`Lembrete por e-mail para ${item.nome}`} />
+          </>
+        )}
       </View>
     </View>
   );

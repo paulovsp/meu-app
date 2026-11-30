@@ -26,7 +26,7 @@ import {
 } from '../web/ui';
 import { estilosSemEscala } from '../web/larguraMaxima';
 
-const FREQUENCIA = { sessao: 'A cada sessão', semanal: '1x por semana', mensal: '1x por mês' };
+const FREQUENCIA = { sessao: 'cada sessão', semanal: '1x por semana', mensal: '1x por mês' };
 const TIPOS = [{ valor: 'recibo', label: 'Recibo' }, { valor: 'nota', label: 'Nota' }];
 
 export default function FiscalScreen() {
@@ -125,7 +125,7 @@ export default function FiscalScreen() {
             <>
               <CabecaTabela colunas={[
                 { texto: 'Cliente', flex: 3 }, { texto: 'Situação do mês', largura: 150 },
-                { texto: 'Emitir como', largura: 160 }, { texto: 'Envio automático', largura: 190 }, { texto: '', largura: 110 },
+                { texto: 'Emitir como', largura: 160 }, { texto: 'Envio automático', largura: 214 }, { texto: '', largura: 110 },
               ]} />
               {lista.map((r) => {
                 const freq = r.fiscal_frequencia_automatica;
@@ -201,7 +201,7 @@ const s = estilosSemEscala({
   },
   avisoTxt: { flex: 1, minWidth: 240, fontSize: 13, color: semantica.atencao.tinta, lineHeight: 19 },
   auto: {
-    width: 190, flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 10,
+    width: 214, flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 10,
     borderRadius: 8, borderWidth: 1, borderColor: papel.linhaForte, backgroundColor: papel.puro, cursor: 'pointer',
   },
   autoLigado: { backgroundColor: salvia.veu, borderColor: salvia.suave },

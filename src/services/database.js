@@ -1254,7 +1254,11 @@ async function inserirAppointmentSeNaoExiste(userId, slot, dataISO, status = 'ag
  * um paciente único vinculado (item J.23).
  */
 export async function ensureAppointmentsForDate(dataISO, dayOfWeek) {
-  const { supabase } = require('./supabase');
+  const { supabase, estaEmModoSomenteLeitura } = require('./supabase');
+  // Consultório de demonstração: não grava nada, então não há o que
+  // pré-criar. Sem isto, abrir um dia ainda sem compromissos mostrava
+  // "Erro ao carregar agenda".
+  if (estaEmModoSomenteLeitura?.()) return;
   const userId = await getUserId();
   const [{ data: slots, error }, { data: liberadosData, error: erroLiberados }, ferias] = await Promise.all([
     supabase

@@ -1,8 +1,11 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  SectionList, Alert, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView
+  SectionList, Alert, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import CabecalhoTela from '../components/CabecalhoTela';
+import FichaTopo from '../components/FichaTopo';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -512,6 +515,28 @@ export default function DetalheAnalisanteScreen({ pacienteEmbutido } = {}) {
 
   // ─── Header do FlatList (info do paciente) ───────────
   function ListHeader() {
+    if (Platform.OS === 'web') {
+      return (
+        <FichaTopo
+          paciente={paciente}
+          modalidade={getModalidadeLabel(modalidadeDerivada)}
+          horario={horarioAtual === undefined ? paciente.horario : horarioAtual}
+          preco={getPrecoLabel(paciente, cotacaoCache)}
+          idade={idadeText}
+          tempoAnalise={tempoAnaliseText}
+          tempoParado={tempoParadoText}
+          comArquivo={comArquivo}
+          qtdRegistros={todosItens.length}
+          alternandoParalisacao={alternandoParalizacao}
+          historicoParalisacoes={historicoParalizacoes}
+          onEditar={() => navigation.navigate('PatientForm', { paciente })}
+          onNovoRegistro={() => navigation.navigate('AddRecord', { patientId: paciente.id })}
+          onFerias={() => navigation.navigate('Ferias', { patientId: paciente.id, patientNome: paciente.nome })}
+          onParalisacao={alternarParalizacao}
+          onEditarPeriodo={abrirEdicaoPeriodo}
+        />
+      );
+    }
     return (
       <View>
         {/* Card principal — toque para editar os dados do analisante */}
@@ -643,7 +668,10 @@ export default function DetalheAnalisanteScreen({ pacienteEmbutido } = {}) {
   return (
     <SafeAreaView style={styles.container} edges={embutido ? [] : ['top', 'bottom']}>
       {/* Header fixo */}
-      {embutido ? null : (
+      {embutido ? null : Platform.OS === 'web' ? (
+        // Computador: o voltar fica na barra de cima, como em toda tela.
+        <CabecalhoTela titulo={paciente.nome || 'Cliente'} onVoltar={() => navigation.goBack()} />
+      ) : (
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backBtnText}>← Voltar</Text>
@@ -664,6 +692,7 @@ export default function DetalheAnalisanteScreen({ pacienteEmbutido } = {}) {
         stickySectionHeadersEnabled={false}
         contentContainerStyle={[
           styles.lista,
+          Platform.OS === 'web' && styles.listaComputador,
           { paddingBottom: 20 }
         ]}
         ListHeaderComponent={ListHeader}
@@ -869,6 +898,7 @@ const styles = StyleSheet.create({
 
   // Lista
   lista: { paddingHorizontal: 16 },
+  listaComputador: { paddingHorizontal: 32, paddingTop: 28, maxWidth: 1100 },
 
   // Cards de item
   itemCard: {

@@ -4,6 +4,7 @@ import {
   Keyboard, ScrollView, Alert, Platform,
   StatusBar, Modal, ActivityIndicator,
 } from 'react-native';
+import PainelEntrada from '../components/PainelEntrada';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
@@ -223,6 +224,7 @@ export default function LoginScreen({ navigation }) {
     <SafeAreaView style={s.safe}>
       <StatusBar barStyle="light-content" backgroundColor={COLORS.accent} />
 
+      {Platform.OS === 'web' ? null : (
       <View style={s.headerWrap}>
         <HeaderWave />
         <View style={s.headerContent}>
@@ -230,7 +232,9 @@ export default function LoginScreen({ navigation }) {
           <Text style={s.appSub}>O seu Assistente Clínico</Text>
         </View>
       </View>
+      )}
 
+      <PainelEntrada>
       <View style={{ flex: 1, paddingBottom: alturaTeclado }}>
         <ScrollView
           ref={rolagemRef}
@@ -276,6 +280,8 @@ export default function LoginScreen({ navigation }) {
               placeholder="Sua senha"
               placeholderTextColor="#756E66"
               secureTextEntry={!mostrarSenha}
+              // Computador: Enter na senha entra.
+              onSubmitEditing={Platform.OS === 'web' ? handleEntrar : undefined}
             />
             <TouchableOpacity style={s.olhoBtn} onPress={() => setMostrarSenha((v) => !v)}>
               <Ionicons name={mostrarSenha ? 'eye-off-outline' : 'eye-outline'} size={22} color={COLORS.textMid} />
@@ -329,6 +335,7 @@ export default function LoginScreen({ navigation }) {
           </View>
         </ScrollView>
       </View>
+      </PainelEntrada>
 
       <Modal
         visible={modalEsqueciVisivel}
@@ -434,20 +441,21 @@ const s = StyleSheet.create({
   },
   linkCadastro: { alignItems: 'center', marginTop: 20 },
   linkCadastroTexto: { color: COLORS.btnLight, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+  // A caixa era branca sobre branco (feita para fundo escuro) e não se lia.
   demoCaixa: {
     marginTop: 28, padding: 18, borderRadius: 14,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)',
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    borderWidth: 1, borderColor: '#CBE0D3',
+    backgroundColor: '#E4EFE9',
   },
-  demoTitulo: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', lineHeight: 21 },
-  demoTexto: { color: 'rgba(255,255,255,0.82)', fontSize: 13, lineHeight: 19, marginTop: 6 },
+  demoTitulo: { color: COLORS.textDark, fontSize: 15, fontWeight: '700', lineHeight: 21 },
+  demoTexto: { color: '#4E4941', fontSize: 13, lineHeight: 19, marginTop: 6 },
   demoBtn: {
     marginTop: 14, borderRadius: 10, paddingVertical: 12, alignItems: 'center',
-    borderWidth: 1.5, borderColor: '#FFFFFF',
+    borderWidth: 1.5, borderColor: COLORS.btnBlue, backgroundColor: '#FDFCFA',
   },
-  demoBtnTexto: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '700', lineHeight: 20 },
+  demoBtnTexto: { color: COLORS.btnBlue, fontSize: 14.5, fontWeight: '700', lineHeight: 20 },
   demoCredenciais: {
-    color: 'rgba(255,255,255,0.62)', fontSize: 11.5, lineHeight: 17,
+    color: COLORS.textMid, fontSize: 11.5, lineHeight: 17,
     marginTop: 10, textAlign: 'center',
   },
   linkEsqueci: { alignItems: 'flex-end', marginTop: 10 },

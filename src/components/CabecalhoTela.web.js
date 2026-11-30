@@ -3,13 +3,21 @@
 // No celular o cabeçalho é a faixa verde com a onda (CabecalhoTela.js).
 // No computador o menu lateral já diz onde se está, e uma faixa verde em
 // cima de cada tela pesava: aqui o título fica escrito sobre o papel,
-// como num programa, com o "voltar" pequeno ao lado.
+// como num programa.
+//
+// O "voltar" não fica aqui: fica sempre no mesmo lugar, na barra de cima
+// da casca, junto da trilha (Início › Financeiro › Cobrança). O que a tela
+// pede para fazer ao voltar (`onVoltar`) é registrado para aquela barra
+// usar (src/web/voltarDaTela.js), junto com o título, que vira o último
+// pedaço da trilha.
 //
 // As ações do cabeçalho chegam das telas como ícones brancos (feitos para
 // a faixa verde). Aqui cada uma vira um botão de verdade, com ícone escuro
 // e o nome escrito do lado. O botão do menu (três barras) some: o menu já
 // está sempre aberto à esquerda.
-import React from 'react';
+import React, { useContext, useEffect, useRef } from 'react';
+import { NavigationRouteContext } from '@react-navigation/native';
+import { registrarVoltar, registrarTitulo } from '../web/voltarDaTela';
 import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { papel, tinta, salvia } from '../theme';
@@ -72,21 +80,30 @@ function Acao({ elemento, titulo }) {
   );
 }
 
-export default function CabecalhoTela({ titulo, onVoltar, acoes }) {
+export default function CabecalhoTela({ titulo, onVoltar, acoes, subtitulo }) {
   const lista = achatar(acoes);
+  const rota = useContext(NavigationRouteContext);
+  const chave = rota?.key;
+  const voltarRef = useRef(onVoltar);
+  voltarRef.current = onVoltar;
+  const temVoltar = !!onVoltar;
+
+  useEffect(() => {
+    if (!chave || !temVoltar) return undefined;
+    return registrarVoltar(chave, () => voltarRef.current && voltarRef.current());
+  }, [chave, temVoltar]);
+
+  useEffect(() => {
+    if (!chave || typeof titulo !== 'string') return undefined;
+    return registrarTitulo(chave, titulo);
+  }, [chave, titulo]);
+
   return (
     <View style={s.fundo}>
-      {onVoltar ? (
-        <Pressable
-          onPress={onVoltar}
-          accessibilityRole="button"
-          accessibilityLabel="Voltar"
-          style={({ hovered }) => [s.voltar, hovered && s.botaoHover]}
-        >
-          <Ionicons name="arrow-back" size={18} color={tinta.t700} />
-        </Pressable>
-      ) : null}
-      <Text style={s.titulo} numberOfLines={1}>{titulo}</Text>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={s.titulo} numberOfLines={1}>{titulo}</Text>
+        {subtitulo ? <Text style={s.subtitulo} numberOfLines={1}>{subtitulo}</Text> : null}
+      </View>
       <View style={s.acoes}>
         {lista.map((el, i) => <Acao key={i} elemento={el} titulo={titulo} />)}
       </View>
@@ -97,14 +114,11 @@ export default function CabecalhoTela({ titulo, onVoltar, acoes }) {
 const s = estilosSemEscala({
   fundo: {
     flexDirection: 'row', alignItems: 'center', gap: 10,
-    minHeight: 64, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 10,
+    minHeight: 60, paddingHorizontal: 24, paddingTop: 14, paddingBottom: 12,
     backgroundColor: papel.base, borderBottomWidth: 1, borderBottomColor: papel.linha,
   },
-  voltar: {
-    width: 34, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: papel.linhaForte, backgroundColor: papel.alto, cursor: 'pointer',
-  },
-  titulo: { flex: 1, fontSize: 22, fontWeight: '600', letterSpacing: -0.3, color: tinta.t900 },
+  titulo: { fontSize: 22, fontWeight: '600', letterSpacing: -0.3, color: tinta.t900 },
+  subtitulo: { fontSize: 13, color: tinta.t500, marginTop: 2 },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   botao: {
     flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12,

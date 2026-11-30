@@ -41,7 +41,7 @@ import { horarioJaPassou, getEstadoCompromisso, ESTADO_LABEL } from '../services
 import { mensagemDeErro } from '../services/erros';
 import { useSwipeHorizontal } from '../hooks/useSwipeHorizontal';
 import { usePinchZoom } from '../hooks/usePinchZoom';
-import { corTipoEvento, infoTipoEvento, ehTipoGrupo } from '../services/tiposEvento';
+import { corTipoEvento, infoTipoEvento, ehTipoGrupo, TIPOS_EVENTO } from '../services/tiposEvento';
 import { diaSemanaDeISO } from '../services/validacao';
 import { getVersaoDaConta, temArquivo, VERSAO_COMPLETA } from '../services/versao';
 
@@ -118,6 +118,19 @@ function labelModalidadeTexto(modality) {
  * Renderiza a barra inferior do slot (usado na visão semanal, compacta).
  */
 function BarraModalidade({ modality, fonte = 7 }) {
+  // No computador a faixa diz a palavra inteira (no celular não cabe).
+  if (COMPUTADOR && modality) {
+    const online = modality === 'online';
+    const ambos = modality === 'ambos' || modality === 'hibrido';
+    if (!online && !ambos && modality !== 'presencial') return null;
+    return (
+      <View style={[styles.badge, { backgroundColor: online ? COR_ONLINE : COR_PRESENCIAL }]}>
+        <Text style={[styles.badgeTxt, { fontSize: Math.max(fonte, 9), color: online ? '#FFFFFF' : '#2F4F3F' }]} numberOfLines={1}>
+          {online ? 'Online' : ambos ? 'Presencial ou online' : 'Presencial'}
+        </Text>
+      </View>
+    );
+  }
   if (modality === 'online') {
     return (
       <View style={[styles.badge, { backgroundColor: COR_ONLINE }]}>
@@ -144,6 +157,41 @@ function BarraModalidade({ modality, fonte = 7 }) {
   }
 
   return null;
+}
+
+// Legenda das cores (só no computador, onde há espaço): o que cada cor
+// de horário quer dizer e o que diz a faixa de baixo.
+const LEGENDA_ESTADOS = [
+  { cor: '#43A047', texto: 'Livre' },
+  { cor: COR_TEMP_LIVRE, texto: 'Livre só nesta data' },
+  { cor: COR_FERIAS, texto: 'Em férias' },
+];
+function LegendaAgenda() {
+  return (
+    <View style={styles.legenda} accessibilityRole="summary">
+      {TIPOS_EVENTO.map((t) => (
+        <View key={t.valor} style={styles.legendaItem}>
+          <View style={[styles.legendaCor, { backgroundColor: t.cor }]} />
+          <Text style={styles.legendaTxt}>{t.labelCurto}</Text>
+        </View>
+      ))}
+      {LEGENDA_ESTADOS.map((e) => (
+        <View key={e.texto} style={styles.legendaItem}>
+          <View style={[styles.legendaCor, { backgroundColor: e.cor }]} />
+          <Text style={styles.legendaTxt}>{e.texto}</Text>
+        </View>
+      ))}
+      <View style={styles.legendaSeparador} />
+      <View style={styles.legendaItem}>
+        <View style={[styles.legendaFaixa, { backgroundColor: COR_PRESENCIAL }]} />
+        <Text style={styles.legendaTxt}>Presencial</Text>
+      </View>
+      <View style={styles.legendaItem}>
+        <View style={[styles.legendaFaixa, { backgroundColor: COR_ONLINE }]} />
+        <Text style={styles.legendaTxt}>Online</Text>
+      </View>
+    </View>
+  );
 }
 
 export default function AgendaScreen({ navigation }) {
@@ -997,12 +1045,13 @@ export default function AgendaScreen({ navigation }) {
             <Text style={styles.navSeta}>‹</Text>
           </TouchableOpacity>
 
-          <Text style={styles.navTexto}>
+          <Text style={[styles.navTexto, COMPUTADOR && styles.navTextoComputador]}>
             Semana de{' '}
             {inicioSemana.toLocaleDateString('pt-BR', {
               day: '2-digit',
               month: '2-digit',
             })}
+            {COMPUTADOR ? ` a ${new Date(inicioSemana.getFullYear(), inicioSemana.getMonth(), inicioSemana.getDate() + 6).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` : ''}
             {Math.abs(escalaSemanal - 1) > 0.02 ? `  ·  zoom ${Math.round(escalaSemanal * 100)}%` : ''}
           </Text>
 
@@ -1020,6 +1069,11 @@ export default function AgendaScreen({ navigation }) {
                 size={16}
                 color={ocultarDiasVazios ? '#497363' : '#8C857B'}
               />
+              {COMPUTADOR ? (
+                <Text style={styles.ocultarVaziosTxt}>
+                  {ocultarDiasVazios ? 'Mostrar dias sem horário' : 'Esconder dias sem horário'}
+                </Text>
+              ) : null}
             </TouchableOpacity>
           </View>
         </View>
@@ -1044,6 +1098,7 @@ export default function AgendaScreen({ navigation }) {
         </TouchableOpacity>
       </View>
       </BarraDeCima>
+      {COMPUTADOR ? <LegendaAgenda /> : null}
 
       <Animated.View style={[{ flex: 1 }, animatedStyle]} {...panHandlers}>
         {carregando ? (
@@ -1102,6 +1157,17 @@ const styles = StyleSheet.create({
   headerComputador: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, marginTop: 0, justifyContent: 'flex-start' },
   navSemanaComputador: { flex: 1, minWidth: 280, paddingHorizontal: 0, paddingVertical: 0, marginTop: 0, justifyContent: 'center' },
   linhaBotoesComputador: { marginTop: 0, marginBottom: 0, marginHorizontal: 0 },
+  navTextoComputador: { textTransform: 'none', fontSize: 15 },
+  ocultarVaziosTxt: { fontSize: 12, color: '#6B655C', marginLeft: 6 },
+  legenda: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 6,
+    paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#E8E2D6', backgroundColor: '#FBF9F5',
+  },
+  legendaItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendaCor: { width: 12, height: 12, borderRadius: 3 },
+  legendaFaixa: { width: 18, height: 6, borderRadius: 2, borderWidth: 1, borderColor: '#B9CFC2' },
+  legendaTxt: { fontSize: 12, color: '#4E4941' },
+  legendaSeparador: { width: 1, height: 14, backgroundColor: '#D9D2C5' },
   btnNovoHorarioComputador: { paddingVertical: 9, paddingHorizontal: 16 },
   container: { flex: 1, backgroundColor: '#FDFCFA' },
   header: {
@@ -1152,7 +1218,7 @@ const styles = StyleSheet.create({
   navSeta: { fontSize: 30, color: '#497363', paddingHorizontal: 12 },
   navTexto: { fontWeight: '600', color: '#4E4941', textTransform: 'capitalize' },
   navSemanaDireita: { flexDirection: 'row', alignItems: 'center' },
-  ocultarVaziosBtn: { padding: 8, marginLeft: 2 },
+  ocultarVaziosBtn: { padding: 8, marginLeft: 2, flexDirection: 'row', alignItems: 'center' },
   semanaContainer: { flex: 1, flexDirection: 'row', paddingHorizontal: 8, paddingBottom: 8 },
   semanaVaziaBox: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, paddingBottom: 40 },
   semanaVaziaTxt: { fontSize: 14, color: '#8C857B', lineHeight: 20 },

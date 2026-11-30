@@ -6,7 +6,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView,
-  ActivityIndicator, Alert, KeyboardAvoidingView,
+  ActivityIndicator, Alert, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -72,9 +72,13 @@ function Linha({ rotulo, valor, cor, forte }) {
   );
 }
 
+// No computador os blocos do resultado ficam lado a lado (duas colunas),
+// e a tela usa a largura toda. No celular, nada muda.
+const COMPUTADOR = Platform.OS === 'web';
+
 function Secao({ titulo, children }) {
   return (
-    <View style={s.cartao}>
+    <View style={[s.cartao, COMPUTADOR && s.cartaoComputador]}>
       <Text style={s.cartaoTitulo}>{titulo}</Text>
       {children}
     </View>
@@ -181,7 +185,7 @@ export default function RelatoriosGeraisScreen() {
         ) : null}
       />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView contentContainerStyle={s.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[s.scroll, COMPUTADOR && s.scrollComputador]} keyboardShouldPersistTaps="handled">
           <Text style={s.intro}>Relatório da clínica inteira: sessões, recebimentos, pendências e despesas no período que você escolher.</Text>
 
           <View style={s.tipos}>
@@ -281,8 +285,8 @@ function Resultado({ relatorio }) {
   const dias = ss.porDiaSemana.map((n, i) => [i, n]).filter(([, n]) => n > 0);
 
   return (
-    <View>
-      <View style={s.resultadoTopo}>
+    <View style={COMPUTADOR ? s.resultadoComputador : null}>
+      <View style={[s.resultadoTopo, COMPUTADOR && { width: '100%' }]}>
         <Text style={s.resultadoTitulo}>Relatório geral da clínica</Text>
         <Text style={s.resultadoPeriodo}>{rotuloPeriodo(relatorio.periodo)}</Text>
       </View>
@@ -464,6 +468,10 @@ const s = StyleSheet.create({
   btnGerarTexto: { fontSize: 15, fontWeight: '600', color: '#FFFFFF', lineHeight: 21 },
   aviso: { fontSize: 12, color: COLORS.textMid, marginTop: 8, textAlign: 'center', lineHeight: 17 },
   resultadoTopo: { marginBottom: 10 },
+  // Só no computador.
+  scrollComputador: { maxWidth: 1180, width: '100%', alignSelf: 'center', paddingHorizontal: 28, paddingTop: 24 },
+  resultadoComputador: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, alignItems: 'flex-start' },
+  cartaoComputador: { flexGrow: 1, flexBasis: 440, minWidth: 0 },
   resultadoTitulo: { fontSize: 13, color: COLORS.textMid, lineHeight: 19 },
   resultadoPeriodo: { fontSize: 18, fontWeight: '700', color: COLORS.textDark, lineHeight: 25 },
   cartao: {

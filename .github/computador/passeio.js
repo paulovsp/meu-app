@@ -109,6 +109,59 @@ const MENU = [
     }
   }
 
+  // Telas internas: abre pelo menu, clica no botão e fotografa; depois usa
+  // o "Voltar" da barra de cima (que também é conferido).
+  const INTERNAS = [
+    ['Agenda', '+ Novo Horário', 'Agenda_novo_horario'],
+    ['Agenda', 'Férias', 'Agenda_ferias'],
+    ['Clientes', 'Editar ficha', 'Clientes_editar'],
+    ['Clientes', 'Férias', 'Clientes_ferias'],
+    ['Cobrança', 'Texto do lembrete', 'Cobranca_lembrete'],
+    ['Fiscal', /^Ligado · /, 'Fiscal_automatico'],
+    ['Meu perfil', 'Sessões sem relatos', 'Perfil_sessoes'],
+    ['Meu perfil', /^(Editar|Desenhar) rubrica$/, 'Perfil_rubrica'],
+    ['Meu perfil', 'Meu currículo de cursos', 'Perfil_cursos'],
+    ['Meu perfil', 'Apps conectados', 'Perfil_apps'],
+    ['Saídas', 'Nova despesa', 'Saidas_nova'],
+    ['Novo registro', 'Anna O.', 'Registro_escolhido'],
+    ['Relatórios', 'Anna O.', 'Relatorios_escolhido'],
+  ];
+  for (const [item, botao, nome] of INTERNAS) {
+    telaAtual = nome;
+    await limpar();
+    let alvo = menu.getByLabel(item, { exact: false }).first();
+    if (!(await alvo.count())) alvo = menu.getByText(item, { exact: true }).first();
+    await alvo.click().catch((e) => erros.push(`[${nome}] menu: ${e.message.split('\n')[0]}`));
+    await espera(3500);
+    await limpar();
+    const b = (typeof botao === 'string' ? pagina.getByText(botao, { exact: true }) : pagina.getByText(botao)).last();
+    if (!(await b.count())) { erros.push(`[${nome}] botão "${botao}" não encontrado`); continue; }
+    await b.click().catch((e) => erros.push(`[${nome}] clique: ${e.message.split('\n')[0]}`));
+    await espera(3500);
+    await foto(nome);
+    await limpar();
+  }
+  // Busca: digita uma palavra e procura; depois a aba de temas.
+  telaAtual = 'Busca_resultado';
+  await limpar();
+  await menu.getByText('Busca Dr.Sig', { exact: true }).first().click().catch(() => {});
+  await espera(3500);
+  const campoBusca = pagina.getByPlaceholder('Palavra, "expressão", tema...').first();
+  if (await campoBusca.count()) {
+    await campoBusca.fill('sonho');
+    await campoBusca.press('Enter');
+    await espera(4000);
+    await foto('Busca_resultado');
+    const temas = pagina.getByText('Temas', { exact: true }).first();
+    if (await temas.count()) { await temas.click().catch(() => {}); await espera(3000); await foto('Busca_temas'); }
+  } else erros.push('[Busca] campo de busca não encontrado');
+
+  // O Voltar da barra de cima leva de volta à tela anterior.
+  telaAtual = 'Voltar';
+  const voltar = pagina.getByText('Voltar', { exact: true }).first();
+  if (await voltar.count()) { await voltar.click().catch(() => {}); await espera(2500); await foto('depois_do_voltar'); }
+  else erros.push('[Voltar] botão Voltar não encontrado');
+
   // De volta à Início: a lista de sessões a confirmar responde ali mesmo.
   telaAtual = 'Início';
   await menu.getByLabel('Início').first().click().catch(() => {});
@@ -128,6 +181,22 @@ const MENU = [
   await pagina.setViewportSize({ width: 1024, height: 700 });
   await espera(1500);
   await foto('inicio-1024');
+
+  // As telas antes de entrar (sem conta): entrada e cadastro.
+  telaAtual = 'Entrada';
+  const fora = await navegador.newPage({ viewport: { width: 1366, height: 820 } });
+  fora.on('pageerror', (e) => erros.push(`[Entrada] ERRO: ${e.message}`));
+  await fora.goto(ENDERECO, { waitUntil: 'networkidle' });
+  await fora.waitForTimeout(2500);
+  const concordo2 = fora.getByText('Li e concordo');
+  if (await concordo2.count()) { await concordo2.click(); await fora.waitForTimeout(1000); }
+  n += 1; await fora.screenshot({ path: path.join(SAIDA, `${String(n).padStart(2, '0')}-entrada.png`) });
+  const criar = fora.getByText(/Criar (uma )?conta|Cadastre-se|Cadastrar/).first();
+  if (await criar.count()) {
+    await criar.click().catch(() => {});
+    await fora.waitForTimeout(2500);
+    n += 1; await fora.screenshot({ path: path.join(SAIDA, `${String(n).padStart(2, '0')}-cadastro.png`) });
+  } else erros.push('[Entrada] botão de criar conta não encontrado');
 
   console.log('\n=== ERROS ===');
   fs.writeFileSync(path.join(SAIDA, 'erros.txt'), erros.join('\n') || 'nenhum erro');

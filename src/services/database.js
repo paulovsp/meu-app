@@ -1254,7 +1254,11 @@ async function inserirAppointmentSeNaoExiste(userId, slot, dataISO, status = 'ag
  * um paciente único vinculado (item J.23).
  */
 export async function ensureAppointmentsForDate(dataISO, dayOfWeek) {
-  const { supabase } = require('./supabase');
+  const { supabase, estaEmModoSomenteLeitura } = require('./supabase');
+  // Consultório de demonstração: não grava nada, então não há o que
+  // pré-criar. Sem isto, abrir um dia ainda sem compromissos mostrava
+  // "Erro ao carregar agenda".
+  if (estaEmModoSomenteLeitura?.()) return;
   const userId = await getUserId();
   const [{ data: slots, error }, { data: liberadosData, error: erroLiberados }, ferias] = await Promise.all([
     supabase
@@ -2681,7 +2685,12 @@ export async function getRecebimentosDoMes(ano, mesIndex) {
   // Cada analisante pode cobrir um mês de competência diferente (quem
   // recebe no começo do mês cobra o mês anterior; quem recebe no fim, o
   // corrente), então as contagens são buscadas por mês, não uma vez só.
-  const mensais = plano.cronogramaRecebimentos.filter((i) => contatos[i.patient_id]);
+  // Quem paga por sessão entra só na lista de baixo, mesmo que a ficha
+  // ainda guarde um "dia de pagamento" de quando pagava por mês. Antes
+  // aparecia duas vezes (na Cobrança e no Fiscal), uma delas com R$ 0,00.
+  const mensais = plano.cronogramaRecebimentos.filter((i) => (
+    contatos[i.patient_id] && contatos[i.patient_id].tipo_cobranca !== 'por_sessao'
+  ));
   const mesesNecessarios = new Map();
   mensais.forEach((item) => {
     const modo = contatos[item.patient_id]?.dia_pagamento_modo || 'dia_fixo';

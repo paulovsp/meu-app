@@ -1,6 +1,0 @@
-> Project export: static
-- Preparing project
-- Creating deployment
-✖ Failed to create deployment
-Failed to upload worker (Internal Error)
-    Error: deploy command failed.

@@ -58,6 +58,34 @@ jobs:
           echo "arquivo=desktop/$arquivo" >> "$GITHUB_OUTPUT"
           ls -la src-tauri/target/release/bundle/nsis/
 
+      # ── Pacote da Microsoft Store (MSIX) ─────────────────────────────
+      # A loja assina o pacote ela mesma; aqui ele sai sem assinatura. Para
+      # conferir que o pacote é válido, uma cópia é assinada com um
+      # certificado de teste e instalada nesta máquina do GitHub.
+      - name: Montar o pacote da loja (MSIX)
+        shell: pwsh
+        run: |
+          $id = Get-Content loja/identidade.json -Raw | ConvertFrom-Json
+          $sdk = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          $signtool = Join-Path $sdk.DirectoryName 'signtool.exe'
+          New-Item -ItemType Directory -Force -Path msix/Assets | Out-Null
+          Copy-Item src-tauri/target/release/drsig.exe msix/
+          Copy-Item src-tauri/icons/StoreLogo.png, src-tauri/icons/Square150x150Logo.png, src-tauri/icons/Square44x44Logo.png msix/Assets/
+          (Get-Content loja/AppxManifest.xml -Raw).Replace('__NOME__', $id.nome).Replace('__PUBLISHER_DISPLAY__', $id.publisherDisplayName).Replace('__PUBLISHER__', $id.publisher).Replace('__VERSAO__', $id.versao) | Set-Content msix/AppxManifest.xml -Encoding utf8
+          & $sdk.FullName pack /d msix /p ../Dr.Sig-loja.msix /o
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # Conferência: assina uma cópia com certificado de teste e instala.
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $id.publisher -KeyUsage DigitalSignature -FriendlyName "DrSig teste" -CertStoreLocation "Cert:\CurrentUser\My" -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          $senha = ConvertTo-SecureString -String "teste" -Force -AsPlainText
+          Export-PfxCertificate -Cert $cert -FilePath teste.pfx -Password $senha | Out-Null
+          Copy-Item ../Dr.Sig-loja.msix teste.msix
+          & $signtool sign /fd SHA256 /a /f teste.pfx /p teste teste.msix
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Import-PfxCertificate -FilePath teste.pfx -CertStoreLocation Cert:\LocalMachine\TrustedPeople -Password $senha | Out-Null
+          Add-AppxPackage -Path teste.msix
+          Get-AppxPackage -Name $id.nome | Format-List Name, Version, InstallLocation
+          if (-not (Get-AppxPackage -Name $id.nome)) { Write-Error "O pacote não instalou"; exit 1 }
+
       - name: Renomear
         shell: bash
         working-directory: .
@@ -70,7 +98,9 @@ jobs:
           name: Dr.Sig para Windows (teste)
           prerelease: true
           make_latest: false
-          files: Instalar-Dr.Sig.exe
+          files: |
+            Instalar-Dr.Sig.exe
+            Dr.Sig-loja.msix
           body: |
             Instalador do Dr.Sig para Windows (versão de teste).
             Baixe **Instalar-Dr.Sig.exe** e abra. Na primeira vez o Windows pode mostrar

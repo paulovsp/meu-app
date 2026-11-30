@@ -20,6 +20,7 @@ import { mensagemDeErro } from '../services/erros';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import CabecalhoTela from '../components/CabecalhoTela';
 import HtmlNoNavegador from '../web/HtmlNoNavegador';
+import { marcarRegistro } from '../services/buscaPropria';
 
 // ⚠️ NOVO: Labels de autor
 const AUTHOR_LABELS = {
@@ -36,14 +37,25 @@ export default function DetalheRegistroScreen() {
   // tela volta ao foco: depois de "Editar" e salvar, a tela mostrava o
   // texto antigo até sair e entrar de novo.
   const [record, setRecord] = useState(route.params.record);
+  // Aberto a partir da Busca Dr.Sig: `busca` é a pergunta feita, e o texto
+  // aparece com as palavras achadas marcadas (o servidor marca; ver
+  // migração 0116). A marcação some com "tirar destaque".
+  const busca = route.params.busca || null;
+  const [conteudoMarcado, setConteudoMarcado] = useState(null);
+  const [destacar, setDestacar] = useState(true);
   useFocusEffect(
     useCallback(() => {
       let cancelado = false;
       getRecordById(route.params.record.id)
         .then((atual) => { if (!cancelado && atual) setRecord(atual); })
         .catch(() => {});
+      if (busca) {
+        marcarRegistro(route.params.record.id, busca)
+          .then((html) => { if (!cancelado) setConteudoMarcado(html); })
+          .catch(() => {});
+      }
       return () => { cancelado = true; };
-    }, [route.params.record.id])
+    }, [route.params.record.id, busca])
   );
   const { width } = useWindowDimensions();
   const [loading, setLoading] = useState(false);
@@ -92,7 +104,7 @@ export default function DetalheRegistroScreen() {
   // ~~tachado~~) salva como texto literal — sem essa conversão apareceriam os
   // asteriscos/underscores crus na tela. Registros novos já vêm com tags HTML
   // reais e passam por aqui sem sofrer nenhuma mudança.
-  const conteudoHtml = (record.content || '')
+  const conteudoHtml = ((busca && destacar && conteudoMarcado) || record.content || '')
     .replace(/~~([\s\S]+?)~~/g, '<s>$1</s>')
     .replace(/\*\*([\s\S]+?)\*\*/g, '<b>$1</b>')
     .replace(/__([\s\S]+?)__/g, '<u>$1</u>')
@@ -126,6 +138,7 @@ export default function DetalheRegistroScreen() {
                       li { margin-bottom: 4px; line-height: 1.5; }
                       br { line-height: 0.8; }
                       span { font-size: 16px; color: #302C28; line-height: 1.65; }
+                      mark { background: #E9D9A6; color: #302C28; font-weight: 700; border-radius: 3px; padding: 0 2px; }
                     </style>
                   </head>
                   <body>
@@ -212,6 +225,18 @@ export default function DetalheRegistroScreen() {
       {record.content ? (
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Conteúdo</Text>
+          {busca && conteudoMarcado ? (
+            <TouchableOpacity
+              style={styles.destaqueBusca}
+              onPress={() => setDestacar((v) => !v)}
+              accessibilityRole="button"
+            >
+              <Ionicons name={destacar ? 'search' : 'search-outline'} size={14} color="#675A9A" />
+              <Text style={styles.destaqueBuscaTexto}>
+                {destacar ? 'Palavras da busca destacadas · tirar destaque' : 'Mostrar as palavras da busca'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
           {/* ⚠️ NOVO: indicador visual quando conteúdo é alternado */}
           {record.author === 'alternado' && (
             <View style={styles.alternadoHint}>
@@ -290,6 +315,11 @@ Este registro contém falas alternadas entre analista (A:) e analisante (P:).
 }
 
 const styles = StyleSheet.create({
+  destaqueBusca: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start',
+    backgroundColor: '#E2DFEF', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 10,
+  },
+  destaqueBuscaTexto: { fontSize: 12, color: '#675A9A', fontWeight: '600', lineHeight: 16 },
   container:    { flex: 1, backgroundColor: '#F7F5F0' },
   content:      { padding: 20, paddingBottom: 40 },
   centered:     { flex: 1, justifyContent: 'center', alignItems: 'center' },

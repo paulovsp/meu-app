@@ -67,13 +67,13 @@ export const PASSOS_DEMONSTRACAO = [
   },
   {
     rota: 'Busca',
-    titulo: 'Busca Dr.Sig — pergunta em vez de procura',
+    titulo: 'Busca Dr.Sig — tudo o que você escreveu, na hora',
     texto:
-      'Em vez de abrir ficha por ficha, você pergunta. "Em que sessões a Anna O. falou do pai?" '
-      + 'ou "o que mudou no Pequeno Hans desde junho?".\n\n'
-      + 'A busca lê os registros dos analisantes que você selecionar e responde citando as '
-      + 'sessões. Na demonstração ela fica desligada — é o recurso que consome crédito de IA, '
-      + 'e a conta de demonstração não gasta.',
+      'Digite uma palavra e veja, em segundos, todos os registros em que ela aparece, com o '
+      + 'trecho marcado. Sem acento, no plural ou no feminino, ela acha do mesmo jeito.\n\n'
+      + 'Escolha um tema (luto, sonhos, mãe, angústia...) ou um cliente e veja em que meses '
+      + 'aquilo aparece e quais palavras marcam aquela análise. Tudo dentro do Dr.Sig, sem IA '
+      + 'e sem custo.',
   },
   {
     rota: 'Relatorios',
@@ -191,7 +191,7 @@ export const PASSOS_PRIMEIRO_USO = [
     texto:
       'Seu consultório está de pé. A partir daqui:\n\n'
       + '• grave ou escreva o relato de uma sessão\n'
-      + '• pergunte à Busca Dr.Sig o que já registrou\n'
+      + '• procure qualquer palavra ou tema na Busca Dr.Sig\n'
       + '• acompanhe o que está em aberto em Cobrança\n\n'
       + 'Este guia fica em Meu Perfil se você quiser rever.',
     chave: null,

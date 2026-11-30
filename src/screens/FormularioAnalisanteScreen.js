@@ -4,7 +4,9 @@ import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ScrollView, Alert, ActivityIndicator,
   KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import CabecalhoTela from '../components/CabecalhoTela';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -690,6 +692,10 @@ export default function FormularioAnalisanteScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      {Platform.OS === 'web' ? (
+        // Computador: o voltar fica na barra de cima, como em toda tela.
+        <CabecalhoTela titulo={editando ? 'Editar ficha do cliente' : 'Novo cliente'} onVoltar={() => navigation.goBack()} />
+      ) : (
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backBtnText}>← Voltar</Text>
@@ -699,6 +705,7 @@ export default function FormularioAnalisanteScreen() {
         </Text>
         <View style={{ width: 80 }} />
       </View>
+      )}
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}

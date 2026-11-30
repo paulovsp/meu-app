@@ -8,7 +8,7 @@ name: Versão de computador (endereço de teste)
 
 on:
   push:
-    branches: [claude/project-thread-cuhfu8]
+    branches: [claude/project-thread-cuhfu8, claude/project-thread-8rn7hn]
 
 permissions:
   contents: write

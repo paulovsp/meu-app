@@ -1,8 +1,10 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, TouchableOpacity, StyleSheet,
-  SectionList, Alert, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView
+  SectionList, Alert, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import CabecalhoTela from '../components/CabecalhoTela';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -643,7 +645,10 @@ export default function DetalheAnalisanteScreen({ pacienteEmbutido } = {}) {
   return (
     <SafeAreaView style={styles.container} edges={embutido ? [] : ['top', 'bottom']}>
       {/* Header fixo */}
-      {embutido ? null : (
+      {embutido ? null : Platform.OS === 'web' ? (
+        // Computador: o voltar fica na barra de cima, como em toda tela.
+        <CabecalhoTela titulo={paciente.nome || 'Cliente'} onVoltar={() => navigation.goBack()} />
+      ) : (
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Text style={styles.backBtnText}>← Voltar</Text>

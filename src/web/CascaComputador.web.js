@@ -24,6 +24,7 @@ import { assinaturaEstaAtiva, MENSAGEM_ASSINATURA_INATIVA } from '../services/as
 import { papel, tinta, salvia } from '../theme';
 import { LARGURA_MAXIMA_WEB, LARGURA_MENU_WEB, estilosSemEscala } from './larguraMaxima';
 import { podeInstalar, aoMudarConvite, instalar } from './instalarNoComputador';
+import { voltarRegistrado, tituloRegistrado, aoMudarRegistro } from './voltarDaTela';
 
 const TOPO = [
   { id: 'inicio', icon: 'home-outline', label: 'Início', screen: 'Home' },
@@ -48,6 +49,111 @@ const SECAO_DA_TELA = {
   Cursos: 'UserProfile', FormularioCurso: 'UserProfile', AppsConectados: 'UserProfile',
   IntegracaoWhatsapp: 'UserProfile', SessoesStatus: 'Home',
 };
+
+// Nome de cada tela na trilha de cima (quando a tela não diz o próprio).
+const NOME_DA_TELA = {
+  Home: 'Início', Agenda: 'Agenda', EditarHorario: 'Horário', MarcarHorarioAvulso: 'Horário avulso',
+  DetalheCompromisso: 'Compromisso', Ferias: 'Férias', FormularioFerias: 'Marcar férias',
+  Afazeres: 'Afazeres', Patients: 'Clientes', PatientDetail: 'Cliente', PatientForm: 'Ficha do cliente',
+  AddRecord: 'Novo registro', RecordDetail: 'Registro', Relatorios: 'Relatórios',
+  DetalheRelatorio: 'Relatório', RelatoriosGerais: 'Relatório da clínica', Busca: 'Busca Dr.Sig',
+  Financeiro: 'Entradas', Pagamentos: 'Saídas', Cobranca: 'Cobrança',
+  DetalheCobrancaSessao: 'Sessões a cobrar', Fiscal: 'Fiscal',
+  ConfiguracaoFiscalAutomatica: 'Envio automático', UserProfile: 'Meu perfil',
+  Assinatura: 'Assinatura', MensagensPersonalizadas: 'Mensagens personalizadas',
+  Cursos: 'Meus cursos', FormularioCurso: 'Curso', AppsConectados: 'Apps conectados',
+  IntegracaoWhatsapp: 'WhatsApp', SessoesStatus: 'Sessões sem relato',
+};
+
+// Grupo do menu a que a tela pertence, escrito antes dela na trilha.
+const GRUPO_DA_SECAO = {
+  Patients: 'Clínica', AddRecord: 'Clínica', Relatorios: 'Clínica', Busca: 'Clínica',
+  Financeiro: 'Financeiro', Pagamentos: 'Financeiro', Cobranca: 'Financeiro', Fiscal: 'Financeiro',
+};
+
+function nomeDaRota(r) {
+  const registrado = tituloRegistrado(r.key);
+  if (registrado) return registrado;
+  if (r.name === 'PatientDetail' && r.params?.paciente?.nome) return r.params.paciente.nome;
+  return NOME_DA_TELA[r.name] || r.name;
+}
+
+// A barra de cima: voltar sempre no mesmo lugar, e a trilha de onde se
+// está. Cada pedaço da trilha leva de volta àquela tela.
+function BarraDeCima() {
+  const [, setVersao] = useState(0);
+  useEffect(() => {
+    const mexeu = () => setVersao((v) => v + 1);
+    const tirarA = aoMudarRegistro(mexeu);
+    const tirarB = navigationRef.addListener('state', mexeu);
+    return () => { tirarA(); tirarB && tirarB(); };
+  }, []);
+
+  if (!navigationRef.isReady()) return null;
+  const estado = navigationRef.getRootState();
+  // A pilha das telas do app (dentro do navegador de telas principal).
+  let pilha = estado;
+  while (pilha?.routes?.[pilha.index]?.state) pilha = pilha.routes[pilha.index].state;
+  const rotas = pilha?.routes || [];
+  if (!rotas.length) return null;
+  const atual = rotas[rotas.length - 1];
+  const naInicio = rotas.length === 1 && atual.name === 'Home';
+
+  function voltar() {
+    const proprio = voltarRegistrado(atual.key);
+    if (proprio) { proprio(); return; }
+    if (navigationRef.canGoBack()) navigationRef.goBack();
+    else navigationRef.navigate('Home');
+  }
+
+  function irPara(i) {
+    const quantas = rotas.length - 1 - i;
+    if (quantas > 0) navigationRef.dispatch(StackActions.pop(quantas));
+  }
+
+  const grupo = GRUPO_DA_SECAO[SECAO_DA_TELA[rotas[1]?.name]] || null;
+
+  return (
+    <View style={s.barra}>
+      {naInicio ? null : (
+        <Pressable
+          onPress={voltar}
+          accessibilityRole="button"
+          accessibilityLabel="Voltar para a tela anterior"
+          style={({ hovered }) => [s.voltar, hovered && s.voltarHover]}
+        >
+          <Ionicons name="arrow-back" size={16} color={tinta.t900} />
+          <Text style={s.voltarTxt}>Voltar</Text>
+        </Pressable>
+      )}
+      <View style={s.trilha} accessibilityRole="navigation" accessibilityLabel="Onde você está">
+        {rotas.map((r, i) => {
+          const ultima = i === rotas.length - 1;
+          return (
+            <View key={r.key} style={s.trilhaPedaco}>
+              {i === 1 && grupo ? (
+                <>
+                  <Text style={s.trilhaGrupo}>{grupo}</Text>
+                  <Ionicons name="chevron-forward" size={12} color={tinta.t400} />
+                </>
+              ) : null}
+              {ultima ? (
+                <Text style={s.trilhaAtual} numberOfLines={1}>{nomeDaRota(r)}</Text>
+              ) : (
+                <>
+                  <Pressable onPress={() => irPara(i)} accessibilityRole="link" style={({ hovered }) => [s.trilhaLink, hovered && s.trilhaLinkHover]}>
+                    <Text style={s.trilhaLinkTxt} numberOfLines={1}>{nomeDaRota(r)}</Text>
+                  </Pressable>
+                  <Ionicons name="chevron-forward" size={12} color={tinta.t400} />
+                </>
+              )}
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
 
 // Telas que já têm desenho próprio para o computador e usam a largura toda.
 const TELAS_LARGAS = new Set(['Home', 'Patients', 'Agenda']);
@@ -197,6 +303,7 @@ export default function CascaComputador({ children }) {
       </View>
 
       <View style={s.conteudo}>
+        <BarraDeCima />
         <View style={[s.colunaConteudo, !larga && s.colunaEstreita]}>
           {children}
         </View>
@@ -252,6 +359,23 @@ const s = estilosSemEscala({
   },
   sairTxt: { fontSize: 13, color: tinta.t500 },
   conteudo: { flex: 1, minWidth: 0, backgroundColor: papel.base },
+  barra: {
+    flexDirection: 'row', alignItems: 'center', gap: 14, height: 48, paddingHorizontal: 20,
+    backgroundColor: papel.alto, borderBottomWidth: 1, borderBottomColor: papel.linha,
+  },
+  voltar: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12,
+    borderRadius: 8, borderWidth: 1, borderColor: papel.linhaForte, backgroundColor: papel.puro, cursor: 'pointer',
+  },
+  voltarHover: { backgroundColor: papel.veu },
+  voltarTxt: { fontSize: 13, fontWeight: '600', color: tinta.t900 },
+  trilha: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
+  trilhaPedaco: { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 6, flexShrink: 1, minWidth: 0 },
+  trilhaGrupo: { fontSize: 13, color: tinta.t500 },
+  trilhaLink: { borderRadius: 6, paddingHorizontal: 4, paddingVertical: 2, cursor: 'pointer' },
+  trilhaLinkHover: { backgroundColor: papel.veu },
+  trilhaLinkTxt: { fontSize: 13, color: salvia.funda, fontWeight: '500' },
+  trilhaAtual: { fontSize: 13, color: tinta.t900, fontWeight: '600' },
   colunaConteudo: { flex: 1, width: '100%', alignSelf: 'center', overflow: 'hidden' },
   colunaEstreita: {
     maxWidth: LARGURA_MAXIMA_WEB, borderLeftWidth: 1, borderRightWidth: 1, borderColor: papel.linha,

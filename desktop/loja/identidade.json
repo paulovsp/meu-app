@@ -1,7 +1,7 @@
 {
-  "_leia": "Valores da página 'Identidade do produto' do Partner Center. Enquanto forem os de teste, o pacote só serve para conferir que está tudo certo; a loja recusa.",
-  "nome": "DrSig.Teste",
-  "publisher": "CN=DrSigTeste",
+  "_leia": "Valores da página 'Identidade do produto' do Partner Center (ID da Store 9NH884TFGRW6). A cada envio novo à loja, aumentar a versão (1.0.1.0, 1.0.2.0...); o último número fica sempre 0.",
+  "nome": "Dr.Sig.Dr.Sig",
+  "publisher": "CN=5DBCA0CC-D238-4EF1-B369-7B26B177E591",
   "publisherDisplayName": "Dr.Sig",
   "versao": "1.0.0.0"
 }

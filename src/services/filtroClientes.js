@@ -4,7 +4,9 @@
 // cada letra digitada. Ignora acentos e maiúsculas ("joao" acha "João") e
 // aceita as palavras em qualquer ordem e pela metade ("silva ana" e
 // "an sil" acham "Ana Maria Silva"). Também acha pelo e-mail e, quando se
-// digitam números, pelo telefone ou CPF.
+// digitam números, pelo telefone ou CPF. O documento de quem não tem CPF
+// (passaporte, RNE/CRNM, documento estrangeiro) pode ter letras: acha pelo
+// número inteiro ou por um pedaço dele, com 3 ou mais caracteres.
 
 const ACENTOS = {
   á: 'a', à: 'a', â: 'a', ã: 'a', ä: 'a', é: 'e', è: 'e', ê: 'e', ë: 'e',
@@ -44,6 +46,12 @@ export function clienteCombina(cliente, busca) {
   if (digitos.length >= 3 && /^[\d\s().+\-/]+$/.test(String(busca).trim())) {
     if (soDigitos(cliente?.telefone).includes(digitos)) return true;
     if (soDigitos(cliente?.cpf).includes(digitos)) return true;
+  }
+
+  const semEspaco = termo.replace(/[\s.\-/]/g, '');
+  if (semEspaco.length >= 3 && cliente?.documento_numero) {
+    const doc = normalizarBusca(cliente.documento_numero).replace(/[\s.\-/]/g, '');
+    if (doc.includes(semEspaco)) return true;
   }
   return false;
 }

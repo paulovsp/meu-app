@@ -4,7 +4,7 @@
 // e só o número em si é formatado — sempre 4 dígitos após o hífen, com o
 // 9 extra (quando presente) destacado por um espaço.
 const {
-  formatarNumeroLocalTelefone, parseTelefone, montarTelefone,
+  formatarNumeroLocalTelefone, parseTelefone, montarTelefone, tamanhoDDI, telefoneParaWhatsapp,
   validarCPF, dataBRParaISO, dataISOParaBR,
 } = require('../validacao');
 
@@ -34,6 +34,30 @@ describe('parseTelefone', () => {
   it('vazio retorna as 3 caixas vazias com DDI 55', () => {
     expect(parseTelefone('')).toEqual({ ddi: '55', ddd: '', numero: '' });
     expect(parseTelefone(null)).toEqual({ ddi: '55', ddd: '', numero: '' });
+  });
+});
+
+describe('telefone de outro país', () => {
+  it('código do país com 1, 2 ou 3 dígitos', () => {
+    expect(tamanhoDDI('12025551234')).toBe(1);
+    expect(tamanhoDDI('447911123456')).toBe(2);
+    expect(tamanhoDDI('351912345678')).toBe(3);
+  });
+  it('Reino Unido: DDI 44 e o número como foi escrito', () => {
+    expect(parseTelefone('+44 7911 123456')).toEqual({ ddi: '44', ddd: '', numero: '7911 123456' });
+    expect(montarTelefone('44', '', '7911 123456')).toBe('+44 7911 123456');
+  });
+  it('número antigo com DDD de outro país continua igual ao reabrir e salvar', () => {
+    const { ddi, ddd, numero } = parseTelefone('+1 (202) 555-1234');
+    expect(ddi).toBe('1');
+    expect(montarTelefone(ddi, ddd, numero)).toBe('+1 (202) 555-1234');
+  });
+  it('WhatsApp: número com + não ganha 55', () => {
+    expect(telefoneParaWhatsapp('+1 (202) 555-1234')).toBe('12025551234');
+    expect(telefoneParaWhatsapp('+44 7911 123456')).toBe('447911123456');
+    expect(telefoneParaWhatsapp('+55 (11) 9 9999-8888')).toBe('5511999998888');
+    expect(telefoneParaWhatsapp('11999998888')).toBe('5511999998888');
+    expect(telefoneParaWhatsapp('')).toBeNull();
   });
 });
 

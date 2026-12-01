@@ -27,6 +27,7 @@ import {
 } from '../services/database';
 import { mensagemDeErro } from '../services/erros';
 import { montarMensagemCobranca } from '../services/mensagens';
+import { telefoneParaWhatsapp } from '../services/validacao';
 import { abrirLinkExterno } from '../services/links';
 import { supabase } from '../services/supabase';
 import { useAuth } from '../contexts/AuthContext';
@@ -39,11 +40,6 @@ import { estilosSemEscala } from '../web/larguraMaxima';
 function diasNoMes(ano, mes) { return new Date(ano, mes + 1, 0).getDate(); }
 function isoDia(ano, mes, dia) {
   return `${ano}-${String(mes + 1).padStart(2, '0')}-${String(Math.min(dia, diasNoMes(ano, mes))).padStart(2, '0')}`;
-}
-function telefoneWhatsapp(t) {
-  const d = (t || '').replace(/\D/g, '');
-  if (!d) return null;
-  return d.length <= 11 ? `55${d}` : d;
 }
 function diasDesdeVencimento(ano, mes, dia) {
   const venc = new Date(ano, mes, Math.min(dia, diasNoMes(ano, mes)));
@@ -278,7 +274,7 @@ export default function CobrancaScreen() {
   }
 
   function whatsapp(item) {
-    const numero = telefoneWhatsapp(item.telefone);
+    const numero = telefoneParaWhatsapp(item.telefone);
     if (!numero) { Alert.alert('Sem telefone', `${item.nome} não tem telefone cadastrado na ficha.`); return; }
     abrirLinkExterno(`https://wa.me/${numero}?text=${encodeURIComponent(mensagem(item))}`, {
       titulo: 'WhatsApp não abriu', texto: 'Não foi possível abrir o WhatsApp.',

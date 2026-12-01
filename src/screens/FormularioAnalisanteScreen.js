@@ -23,6 +23,9 @@ import {
   dataBRParaISO, dataISOParaBR, mascararDataBR, interpretarDataDigitada, validarCPF,
 } from '../services/validacao';
 import TelefoneInput from '../components/TelefoneInput';
+import {
+  TIPOS_DOCUMENTO, tipoPedePais, tipoDocumentoValido, camposDocumentoParaSalvar,
+} from '../services/documento';
 import { useBloqueioAssinatura } from '../hooks/useBloqueioAssinatura';
 import {
   MODOS_DIA_PAGAMENTO, DIAS_FIXOS_SUGERIDOS, resumoDiaPagamento, modoParaDiaDigitado,
@@ -78,6 +81,12 @@ export default function FormularioAnalisanteScreen() {
   const [telefone, setTelefone]   = useState(pacienteExistente?.telefone ?? '');
   const [email, setEmail]         = useState(pacienteExistente?.email ?? '');
   const [cpf, setCpf]             = useState(pacienteExistente?.cpf ?? '');
+  // Quem não tem CPF (cliente de outro país, estrangeiro morando no Brasil)
+  // registra outro documento — sem validação, porque cada país tem o seu
+  // formato. Ver services/documento.js.
+  const [documentoTipo, setDocumentoTipo] = useState(tipoDocumentoValido(pacienteExistente?.documento_tipo || 'cpf'));
+  const [documentoNumero, setDocumentoNumero] = useState(pacienteExistente?.documento_numero ?? '');
+  const [documentoPais, setDocumentoPais] = useState(pacienteExistente?.documento_pais ?? '');
 
   const [precoValor, setPrecoValor] = useState(() => {
     const v = parsePreco(pacienteExistente?.preco_sessao);
@@ -113,6 +122,7 @@ export default function FormularioAnalisanteScreen() {
     bairro: pacienteExistente?.bairro ?? '',
     cidade: pacienteExistente?.cidade ?? '',
     uf: pacienteExistente?.uf ?? '',
+    endereco_pais: pacienteExistente?.endereco_pais ?? '',
   });
   const [contatoEmergencia, setContatoEmergencia] = useState(pacienteExistente?.contato_emergencia ?? '');
   const [comoChegou, setComoChegou] = useState(pacienteExistente?.como_chegou ?? '');
@@ -439,13 +449,19 @@ export default function FormularioAnalisanteScreen() {
     // Ele vai no recibo e na nota, e é ele que impede alguém de se
     // cadastrar como o próprio analisante (migration 0076). Um dígito
     // trocado só apareceria lá na frente, sem explicação.
-    if (cpf.trim() && !validarCPF(cpf)) {
+    // Só o CPF tem regra de verificação; passaporte e documentos de outros
+    // países são livres.
+    if (documentoTipo === 'cpf' && cpf.trim() && !validarCPF(cpf)) {
       Alert.alert(
         'CPF inválido',
-        'Confira o CPF digitado. Ele vai no recibo e na nota fiscal do analisante.'
+        'Confira o CPF digitado. Ele vai no recibo e na nota fiscal do analisante.\n\n'
+        + 'Se a pessoa não tem CPF (por exemplo, é de outro país), escolha acima o tipo de documento: passaporte, RNE/CRNM ou documento de outro país.'
       );
       return;
     }
+    const documento = camposDocumentoParaSalvar({
+      tipo: documentoTipo, cpf, numero: documentoNumero, pais: documentoPais,
+    });
 
     const horariosNormalizados = normalizarListaHorarios(horarios);
     if (!validarHorarios(horariosNormalizados)) return;
@@ -478,7 +494,7 @@ export default function FormularioAnalisanteScreen() {
           data_inicio: dataInicioISO,
           telefone,
           email: email.trim() || null,
-          cpf: cpf.trim() || null,
+          ...documento,
           horario: resumoHorario,
           preco_sessao: precoValor != null ? String(precoValor) : null,
           preco_moeda: precoMoeda,
@@ -502,7 +518,7 @@ export default function FormularioAnalisanteScreen() {
           data_paralizacao: dataParalizacaoISO,
           telefone,
           email: email.trim() || null,
-          cpf: cpf.trim() || null,
+          ...documento,
           horario: resumoHorario,
           preco_sessao: precoValor != null ? String(precoValor) : null,
           preco_moeda: precoMoeda,
@@ -847,20 +863,73 @@ export default function FormularioAnalisanteScreen() {
         </View>
 
         <View style={styles.fieldGroup}>
-          <Text style={styles.label}>CPF</Text>
-          <Text style={styles.hint}>
-            Necessário para emitir o recibo de prestação de serviços (dedução no IR).
-          </Text>
-          <TextInput
-            style={styles.input}
-            placeholder="000.000.000-00"
-            placeholderTextColor="#A9A299"
-            value={cpf}
-            onChangeText={formatarCpf}
-            keyboardType="numeric"
-            maxLength={14}
-            returnKeyType="next"
-          />
+          <Text style={styles.label}>Documento</Text>
+          <View style={styles.moedaRow}>
+            {TIPOS_DOCUMENTO.map((t) => (
+              <TouchableOpacity
+                key={t.codigo}
+                style={[styles.moedaChip, documentoTipo === t.codigo && styles.moedaChipAtiva]}
+                onPress={() => setDocumentoTipo(t.codigo)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: documentoTipo === t.codigo }}
+              >
+                <Text style={[styles.moedaChipText, documentoTipo === t.codigo && styles.moedaChipTextAtiva]}>
+                  {t.rotulo}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {documentoTipo === 'cpf' ? (
+            <>
+              <Text style={styles.hint}>
+                Necessário para emitir o recibo de prestação de serviços (dedução no IR).
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder="000.000.000-00"
+                placeholderTextColor="#A9A299"
+                value={cpf}
+                onChangeText={formatarCpf}
+                keyboardType="numeric"
+                maxLength={14}
+                returnKeyType="next"
+              />
+            </>
+          ) : (
+            <>
+              <Text style={styles.hint}>
+                {documentoTipo === 'crnm'
+                  ? 'Registro de estrangeiro que mora no Brasil. Vai no recibo no lugar do CPF.'
+                  : 'Para quem não tem CPF. Digite o número como está no documento; ele vai no recibo no lugar do CPF.'}
+              </Text>
+              <TextInput
+                style={styles.input}
+                placeholder={documentoTipo === 'passaporte' ? 'Número do passaporte' : 'Número do documento'}
+                placeholderTextColor="#A9A299"
+                value={documentoNumero}
+                onChangeText={setDocumentoNumero}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={40}
+                returnKeyType="next"
+              />
+              {tipoPedePais(documentoTipo) ? (
+                <>
+                <Text style={[styles.hint, { marginTop: 10 }]}>País que emitiu</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="País que emitiu (ex.: Reino Unido)"
+                  placeholderTextColor="#A9A299"
+                  value={documentoPais}
+                  onChangeText={setDocumentoPais}
+                  autoCapitalize="words"
+                  maxLength={60}
+                  returnKeyType="next"
+                />
+                </>
+              ) : null}
+            </>
+          )}
         </View>
 
         <View style={styles.fieldGroup}>
@@ -868,6 +937,7 @@ export default function FormularioAnalisanteScreen() {
           <EnderecoPorCep
             valor={endereco}
             aoMudar={setEndereco}
+            permitirExterior
             estilos={{ rotulo: styles.label, campo: styles.input }}
           />
         </View>

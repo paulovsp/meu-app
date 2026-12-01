@@ -17,6 +17,7 @@ import { Botao, Pilula } from '../web/ui';
 import { estilosSemEscala } from '../web/larguraMaxima';
 import { dataISOParaBR } from '../services/validacao';
 import { descricaoDiaPagamento } from '../services/competencia';
+import { documentoDoCliente, rotuloDocumento } from '../services/documento';
 
 function Dado({ icone, rotulo, valor }) {
   if (!valor) return null;
@@ -49,6 +50,7 @@ export default function FichaTopo({
   const parado = !!paciente.data_paralizacao;
   const br = (d) => (d ? dataISOParaBR(d) || d : null);
   const contato = [paciente.telefone, paciente.email].filter(Boolean).join('  ·  ');
+  const documento = documentoDoCliente(paciente);
 
   return (
     <View style={s.tudo}>
@@ -102,7 +104,7 @@ export default function FichaTopo({
         </Quadro>
         <Quadro titulo="Cadastro" vazio="Sem dados de cadastro. Use Editar ficha.">
           <Dado icone="gift-outline" rotulo="Nascimento" valor={paciente.nascimento ? `${br(paciente.nascimento)}${idade ? ` · ${idade}` : ''}` : null} />
-          <Dado icone="id-card-outline" rotulo="CPF" valor={paciente.cpf} />
+          <Dado icone="id-card-outline" rotulo={rotuloDocumento(documento)} valor={documento?.numero} />
           <Dado icone="location-outline" rotulo="Endereço" valor={paciente.endereco} />
           <Dado icone="alert-circle-outline" rotulo="Telefone de emergência" valor={paciente.contato_emergencia} />
         </Quadro>

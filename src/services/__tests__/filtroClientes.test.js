@@ -30,3 +30,12 @@ describe('busca na lista de clientes', () => {
     expect(filtrarClientes([ana, joao], 'jo')).toEqual([joao]);
   });
 });
+
+describe('documento de quem não tem CPF', () => {
+  const vedant = { nome: 'Vedant Roychowdhury', documento_tipo: 'passaporte', documento_numero: 'AB123456C' };
+  it('acha pelo número do documento, com letras', () => {
+    expect(clienteCombina(vedant, 'ab1234')).toBe(true);
+    expect(clienteCombina(vedant, 'AB 123')).toBe(true);
+    expect(clienteCombina(vedant, 'zz9')).toBe(false);
+  });
+});

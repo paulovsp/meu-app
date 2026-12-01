@@ -65,8 +65,14 @@ export async function buscarEnderecoPorCep(cep) {
 }
 
 /** Monta a linha única de endereço que o app já mostra em vários lugares,
- *  a partir das partes. Vazio quando não há nada. */
-export function montarEnderecoCompleto({ logradouro, numero, complemento, bairro, cidade, uf, cep }) {
+ *  a partir das partes. Vazio quando não há nada. Endereço fora do Brasil
+ *  (`endereco_pais` preenchido): rua, complemento, cidade, código postal e
+ *  país, sem bairro nem UF. */
+export function montarEnderecoCompleto({ logradouro, numero, complemento, bairro, cidade, uf, cep, endereco_pais: pais }) {
+  if (pais && String(pais).trim()) {
+    const rua = [logradouro, numero].filter(Boolean).join(', ');
+    return [rua, complemento, cidade, cep, String(pais).trim()].filter(Boolean).join(' · ');
+  }
   const rua = [logradouro, numero].filter(Boolean).join(', ');
   const linha1 = [rua, complemento].filter(Boolean).join(' — ');
   const local = [bairro, [cidade, uf].filter(Boolean).join('/')].filter(Boolean).join(', ');

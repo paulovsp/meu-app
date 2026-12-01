@@ -125,8 +125,11 @@ export default function CadastroScreen({ navigation }) {
       Alert.alert('CPF inválido', 'Confira o CPF digitado.');
       return;
     }
-    const { ddd, numero } = parseTelefone(telefone);
-    if (!ddd || numero.length < 8) {
+    const { ddi, ddd, numero } = parseTelefone(telefone);
+    const telefoneOk = ddi === '55'
+      ? (ddd && numero.length >= 8)
+      : numero.replace(/\D/g, '').length >= 6;
+    if (!telefoneOk) {
       Alert.alert('Campo obrigatório', 'Informe seu telefone com DDD.');
       return;
     }

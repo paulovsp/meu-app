@@ -18,9 +18,34 @@ export function formatarNumeroLocalTelefone(digitos) {
   return `${antes}-${depois}`;
 }
 
+/** Quantos dígitos tem o código do país no começo de um número
+ * internacional, pela regra da UIT: os códigos não se confundem entre si
+ * ("1" e "7" são só um dígito; os de dois dígitos são uma lista fechada; o
+ * resto tem três). Assim "+44 7911…" vira DDI 44, e não 447. */
+const DDI_DOIS_DIGITOS = new Set([
+  '20', '27', '30', '31', '32', '33', '34', '36', '39', '40', '41', '43', '44', '45',
+  '46', '47', '48', '49', '51', '52', '53', '54', '55', '56', '57', '58', '60', '61',
+  '62', '63', '64', '65', '66', '81', '82', '84', '86', '90', '91', '92', '93', '94',
+  '95', '98',
+]);
+export function tamanhoDDI(digitos) {
+  const d = String(digitos || '');
+  if (d.startsWith('1') || d.startsWith('7')) return 1;
+  if (DDI_DOIS_DIGITOS.has(d.slice(0, 2))) return 2;
+  return 3;
+}
+
+/** Número de outro país: livre (cada país agrupa do seu jeito). Fica só
+ * com dígitos, espaços, hífen e parênteses, sem espaços repetidos. */
+export function limparNumeroInternacional(texto) {
+  return String(texto || '').replace(/[^\d\s()\-]/g, '').replace(/\s+/g, ' ').replace(/^\s+/, '');
+}
+
 /** Quebra um telefone já salvo (de qualquer formato anterior) em
- * { ddi, ddd, numero } pras 3 caixas do TelefoneInput. Sem "+" na frente,
- * assume DDI 55 (padrão anterior do app, sempre foi só número nacional). */
+ * { ddi, ddd, numero } pras caixas do TelefoneInput. Sem "+" na frente,
+ * assume DDI 55 (padrão anterior do app, sempre foi só número nacional).
+ * Número de outro país: DDD vazio e o resto do número como estava escrito
+ * (o Brasil é o único com caixa de DDD separada). */
 export function parseTelefone(texto) {
   const bruto = texto || '';
   const comDDI = bruto.trim().startsWith('+');
@@ -31,30 +56,50 @@ export function parseTelefone(texto) {
     if (digitos.startsWith('55')) {
       return { ddi: '55', ddd: digitos.slice(2, 4), numero: digitos.slice(4, 13) };
     }
-    // Outro DDI: só sabemos que os 2 primeiros dígitos costumam ser o
-    // código do país (a maioria tem 1-3 dígitos, mas não dá pra adivinhar
-    // o tamanho certo de cada um sem uma tabela — a pessoa pode ajustar
-    // na própria caixa de DDI se vier errado).
-    return { ddi: digitos.slice(0, 2), ddd: '', numero: digitos.slice(2, 13) };
+    const ddi = digitos.slice(0, tamanhoDDI(digitos));
+    // O que vem depois dos dígitos do DDI, do jeito que estava escrito.
+    let vistos = 0;
+    let i = 0;
+    for (; i < bruto.length && vistos < ddi.length; i++) {
+      if (/\d/.test(bruto[i])) vistos++;
+    }
+    return { ddi, ddd: '', numero: limparNumeroInternacional(bruto.slice(i)).trim() };
   }
 
   return { ddi: '55', ddd: digitos.slice(0, 2), numero: digitos.slice(2, 11) };
 }
 
-/** Monta a string final a partir das 3 caixas (DDI, DDD, número) — sempre
- * com "+" na frente, DDD entre parênteses quando presente, e o número já
- * formatado pela regra do hífen/espaço acima. */
+/** Monta a string final a partir das caixas (DDI, DDD, número) — sempre
+ * com "+" na frente. Brasil: DDD entre parênteses e o número formatado pela
+ * regra do hífen/espaço acima. Outro país sem DDD: o número como a pessoa
+ * escreveu. */
 export function montarTelefone(ddi, ddd, numero) {
   const ddiDigitos = (ddi || '').replace(/\D/g, '') || '55';
   const dddDigitos = (ddd || '').replace(/\D/g, '');
   const numeroDigitos = (numero || '').replace(/\D/g, '');
   if (!dddDigitos && !numeroDigitos) return '';
 
+  if (ddiDigitos !== '55' && !dddDigitos) {
+    return `+${ddiDigitos} ${limparNumeroInternacional(numero).trim()}`;
+  }
+
   let saida = `+${ddiDigitos}`;
   if (dddDigitos) saida += ` (${dddDigitos})`;
   const numeroFormatado = formatarNumeroLocalTelefone(numeroDigitos);
   if (numeroFormatado) saida += ` ${numeroFormatado}`;
   return saida;
+}
+
+/** Número para o link do WhatsApp (wa.me): só dígitos, com o código do
+ * país. Telefone salvo com "+" já traz o país; sem "+" é o formato antigo,
+ * só nacional, e ganha o 55. Antes, qualquer número com até 11 dígitos
+ * ganhava 55 — um número dos EUA (+1, 11 dígitos) ia para o Brasil. */
+export function telefoneParaWhatsapp(telefone) {
+  const bruto = String(telefone || '').trim();
+  const digitos = bruto.replace(/\D/g, '');
+  if (!digitos) return null;
+  if (bruto.startsWith('+')) return digitos;
+  return digitos.length <= 11 ? `55${digitos}` : digitos;
 }
 
 export function validarCPF(cpfTexto) {

@@ -6,6 +6,7 @@
 import { htmlParaPdfBase64 } from './pdf';
 import { supabase } from './supabase';
 import { formatarMoeda } from './database';
+import { documentoNoRecibo, documentoEntreParenteses } from './documento';
 import { montarMensagemReciboPaciente, montarMensagemReciboContador, montarMensagemNotaContador } from './mensagens';
 
 // A tela Fiscal monta a linha a partir da ficha (`patient_id`); outros
@@ -50,7 +51,9 @@ export function composePeriodoSessao(dataISO) {
 // Fiscal Eletrônica (NFS-e) — isso exigiria integração com o sistema da
 // prefeitura de cada cidade + certificado digital, fora do escopo do app.
 function gerarHtmlRecibo({ profissional, paciente, valor, periodo }) {
-  const cpfPacienteTexto = paciente.cpf ? `, CPF nº ${paciente.cpf}` : '';
+  // CPF, ou o documento de quem não tem CPF (passaporte, RNE/CRNM,
+  // documento de outro país) — nunca um passaporte rotulado como CPF.
+  const cpfPacienteTexto = documentoNoRecibo(paciente);
   const rodapeProfissional = [
     profissional.cpf ? `CPF: ${profissional.cpf}` : null,
     profissional.crp ? `CRP: ${profissional.crp}` : null,
@@ -139,7 +142,7 @@ export async function emitirNota({ profissional, paciente, valor, periodo }) {
     throw new Error('Você não tem e-mail do contador cadastrado em Meu Perfil — não há para quem enviar a nota.');
   }
 
-  const cpfTexto = paciente.cpf ? ` (CPF ${paciente.cpf})` : '';
+  const cpfTexto = documentoEntreParenteses(paciente);
   const mensagemContador = montarMensagemNotaContador(profissional, {
     nome: paciente.nome, periodo, valor: formatarMoeda(valor), cpfTexto,
   });

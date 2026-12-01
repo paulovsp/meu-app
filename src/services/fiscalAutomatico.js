@@ -123,7 +123,7 @@ export async function processarEnviosFiscaisAutomaticos() {
 
   const { data: pacientes, error } = await supabase
     .from('patients')
-    .select('id, nome, email, cpf, tipo_cobranca, valor_mensal_fixo, tipo_emissao_fiscal, fiscal_frequencia_automatica, fiscal_dia_semana, fiscal_dia_mes, dia_pagamento, fiscal_ultimo_envio_semanal, fiscal_ultimo_envio_mensal')
+    .select('id, nome, email, cpf, documento_tipo, documento_numero, documento_pais, tipo_cobranca, valor_mensal_fixo, tipo_emissao_fiscal, fiscal_frequencia_automatica, fiscal_dia_semana, fiscal_dia_mes, dia_pagamento, fiscal_ultimo_envio_semanal, fiscal_ultimo_envio_mensal')
     .not('fiscal_frequencia_automatica', 'is', null);
   if (error || !pacientes || pacientes.length === 0) return;
 

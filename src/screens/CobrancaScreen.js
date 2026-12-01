@@ -17,6 +17,7 @@ import {
 } from '../services/database';
 import { mensagemDeErro } from '../services/erros';
 import { montarMensagemCobranca } from '../services/mensagens';
+import { telefoneParaWhatsapp } from '../services/validacao';
 import { abrirLinkExterno } from '../services/links';
 import { supabase } from '../services/supabase';
 import { useAuth } from '../contexts/AuthContext';
@@ -71,12 +72,6 @@ const CORES_STATUS = {
   atrasado:       { backgroundColor: 'rgba(198, 57, 43, 0.10)' },
   atrasado_grave: { backgroundColor: 'rgba(198, 57, 43, 0.38)', borderWidth: 1, borderColor: '#7D6540' },
 };
-
-function limparTelefoneParaWhatsapp(telefone) {
-  const digitos = (telefone || '').replace(/\D/g, '');
-  if (!digitos) return null;
-  return digitos.length <= 11 ? `55${digitos}` : digitos;
-}
 
 // Dia 31 configurado num mês sem dia 31 (abril, junho, setembro, novembro,
 // fevereiro) precisa virar o último dia REAL do mês sendo cobrado — tanto
@@ -297,7 +292,7 @@ export default function CobrancaScreen() {
   }
 
   function enviarWhatsapp(item) {
-    const numero = limparTelefoneParaWhatsapp(item.telefone);
+    const numero = telefoneParaWhatsapp(item.telefone);
     if (!numero) {
       Alert.alert('Sem telefone', `${item.nome} não tem telefone cadastrado na ficha.`);
       return;

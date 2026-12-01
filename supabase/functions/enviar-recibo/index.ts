@@ -27,6 +27,22 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { envelope, enviarEmail as enviarPelaResend, escaparHtml, p } from '../_shared/emailDrSig.ts';
 import { servir } from '../_shared/registrarEvento.ts';
 
+// CPF ou, para quem não tem CPF, o outro documento da ficha (migration
+// 0119) — o mesmo texto de documentoEntreParenteses em src/services/documento.js.
+function documentoEntreParenteses(p: { cpf?: string | null; documento_tipo?: string | null; documento_numero?: string | null; documento_pais?: string | null }): string {
+  const tipo = p.documento_tipo || 'cpf';
+  if (tipo === 'cpf') {
+    const cpf = String(p.cpf || '').trim();
+    return cpf ? ` (CPF ${escaparHtml(cpf)})` : '';
+  }
+  const numero = String(p.documento_numero || '').trim();
+  if (!numero) return '';
+  const paisBruto = (tipo === 'passaporte' || tipo === 'estrangeiro') ? String(p.documento_pais || '').trim() : '';
+  const pais = paisBruto ? `, ${escaparHtml(paisBruto)}` : '';
+  const nome = tipo === 'passaporte' ? 'passaporte' : tipo === 'crnm' ? 'RNE/CRNM' : 'documento estrangeiro';
+  return ` (${nome} ${escaparHtml(numero)}${pais}; sem CPF)`;
+}
+
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -106,7 +122,7 @@ Deno.serve(servir('enviar-recibo', async (req) => {
     // o e-mail do analisante.
     const { data: paciente } = await supabaseAdmin
       .from('patients')
-      .select('nome, cpf, email')
+      .select('nome, cpf, email, documento_tipo, documento_numero, documento_pais')
       .eq('id', patientId)
       .eq('user_id', userId)
       .maybeSingle();
@@ -139,7 +155,7 @@ Deno.serve(servir('enviar-recibo', async (req) => {
 
     if (tipoEmissao === 'nota') {
       try {
-        const cpfTexto = paciente.cpf ? ` (CPF ${escaparHtml(String(paciente.cpf))})` : '';
+        const cpfTexto = documentoEntreParenteses(paciente);
         const html = mensagemContador
           ? textoParaHtml(mensagemContador)
           : p('Olá.') + p(`Segue o resumo para emissão da nota fiscal referente a <strong>${patientNome}</strong>${cpfTexto}, ${periodoTexto}, no valor de <strong>${formatarMoedaBRL(Number(valor))}</strong>.`) + p(`Solicitação enviada por ${escaparHtml(nomePsicanalista)}. Por favor, emita a nota fiscal e a envie diretamente ao analisante.`);

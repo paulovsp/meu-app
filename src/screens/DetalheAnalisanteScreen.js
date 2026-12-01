@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { descricaoDiaPagamento } from '../services/competencia';
+import { documentoDoCliente, rotuloDocumento } from '../services/documento';
 import {
   View, Text, TouchableOpacity, StyleSheet,
   SectionList, Alert, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView,
@@ -653,7 +654,7 @@ export default function DetalheAnalisanteScreen({ pacienteEmbutido } = {}) {
 
         {/* Dados administrativos */}
         <View style={styles.dadosCard}>
-          <InfoRow label="CPF" value={paciente.cpf} icon="id-card-outline" />
+          <InfoRow label={rotuloDocumento(documentoDoCliente(paciente))} value={documentoDoCliente(paciente)?.numero} icon="id-card-outline" />
           <InfoRow label="Endereço" value={paciente.endereco} icon="location-outline" />
           <InfoRow label="Telefone de emergência" value={paciente.contato_emergencia} icon="alert-circle-outline" />
         </View>

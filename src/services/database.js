@@ -25,10 +25,11 @@ export async function listarPacientes() {
 
 export async function inserirPaciente({
   nome, nascimento, data_inicio, data_paralizacao, telefone, email, cpf,
+  documento_tipo, documento_numero, documento_pais,
   horario, preco_sessao, preco_moeda, modalidade, endereco,
   contato_emergencia, como_chegou, info_relevantes, dia_pagamento, dia_pagamento_modo, tipo_cobranca,
   valor_mensal_fixo, eh_analisante, eh_supervisionando,
-  cep, logradouro, numero, complemento, bairro, cidade, uf,
+  cep, logradouro, numero, complemento, bairro, cidade, uf, endereco_pais,
 }) {
   const { supabase } = require('./supabase');
   const userId = await getUserId();
@@ -38,6 +39,11 @@ export async function inserirPaciente({
       user_id: userId, nome, nascimento: nascimento || null, data_inicio: data_inicio || null,
       data_paralizacao: data_paralizacao || null,
       telefone: telefone || null, email: email || null, cpf: cpf || null,
+      // Documento de quem não tem CPF (migration 0119): passaporte, RNE/CRNM
+      // ou documento de outro país. Ver services/documento.js.
+      documento_tipo: documento_tipo || 'cpf',
+      documento_numero: documento_numero || null,
+      documento_pais: documento_pais || null,
       horario: horario || null, preco_sessao: preco_sessao || null, preco_moeda: preco_moeda || 'BRL',
       modalidade: modalidade || null, endereco: endereco || null,
       // As partes do endereço (migration 0082) andam junto com a linha
@@ -46,6 +52,8 @@ export async function inserirPaciente({
       cep: cep || null, logradouro: logradouro || null, numero: numero || null,
       complemento: complemento || null, bairro: bairro || null,
       cidade: cidade || null, uf: uf || null,
+      // Endereço fora do Brasil (migration 0119): o país; vazio = Brasil.
+      endereco_pais: (endereco_pais || '').trim() || null,
       contato_emergencia: contato_emergencia || null, como_chegou: como_chegou || null,
       info_relevantes: info_relevantes || null, dia_pagamento: dia_pagamento || null,
       // Até 01/12/2026 este campo não era enviado: a ficha mostrava a
@@ -70,10 +78,11 @@ export async function inserirPaciente({
 // genérico da ficha — foi exatamente isso que desincronizava o histórico.
 export async function editarPaciente({
   id, nome, nascimento, data_inicio, telefone, email, cpf,
+  documento_tipo, documento_numero, documento_pais,
   horario, preco_sessao, preco_moeda, modalidade, endereco,
   contato_emergencia, como_chegou, info_relevantes, dia_pagamento, dia_pagamento_modo, tipo_cobranca,
   valor_mensal_fixo, eh_analisante, eh_supervisionando,
-  cep, logradouro, numero, complemento, bairro, cidade, uf,
+  cep, logradouro, numero, complemento, bairro, cidade, uf, endereco_pais,
 }) {
   const { supabase } = require('./supabase');
   const { error } = await supabase
@@ -81,6 +90,11 @@ export async function editarPaciente({
     .update({
       nome, nascimento: nascimento || null, data_inicio: data_inicio || null,
       telefone: telefone || null, email: email || null, cpf: cpf || null,
+      // Documento de quem não tem CPF (migration 0119): passaporte, RNE/CRNM
+      // ou documento de outro país. Ver services/documento.js.
+      documento_tipo: documento_tipo || 'cpf',
+      documento_numero: documento_numero || null,
+      documento_pais: documento_pais || null,
       horario: horario || null, preco_sessao: preco_sessao || null, preco_moeda: preco_moeda || 'BRL',
       modalidade: modalidade || null, endereco: endereco || null,
       // As partes do endereço (migration 0082) andam junto com a linha
@@ -89,6 +103,8 @@ export async function editarPaciente({
       cep: cep || null, logradouro: logradouro || null, numero: numero || null,
       complemento: complemento || null, bairro: bairro || null,
       cidade: cidade || null, uf: uf || null,
+      // Endereço fora do Brasil (migration 0119): o país; vazio = Brasil.
+      endereco_pais: (endereco_pais || '').trim() || null,
       contato_emergencia: contato_emergencia || null, como_chegou: como_chegou || null,
       info_relevantes: info_relevantes || null, dia_pagamento: dia_pagamento || null,
       // Até 01/12/2026 este campo não era enviado: a ficha mostrava a
@@ -2715,7 +2731,7 @@ export async function getRecebimentosDoMes(ano, mesIndex) {
   if (patientIds.length > 0) {
     const { data: rows, error } = await supabase
       .from('patients')
-      .select('id, telefone, email, cpf, tipo_emissao_fiscal, fiscal_frequencia_automatica, tipo_cobranca, valor_mensal_fixo, dia_pagamento_modo, preco_sessao, preco_moeda')
+      .select('id, telefone, email, cpf, documento_tipo, documento_numero, documento_pais, tipo_emissao_fiscal, fiscal_frequencia_automatica, tipo_cobranca, valor_mensal_fixo, dia_pagamento_modo, preco_sessao, preco_moeda')
       .in('id', patientIds);
     if (error) throw error;
     rows.forEach((r) => { contatos[r.id] = r; });
@@ -2815,6 +2831,9 @@ export async function getRecebimentosDoMes(ano, mesIndex) {
       telefone: contato.telefone || null,
       email: contato.email || null,
       cpf: contato.cpf || null,
+      documento_tipo: contato.documento_tipo || 'cpf',
+      documento_numero: contato.documento_numero || null,
+      documento_pais: contato.documento_pais || null,
       recebido: !!(status && status.recebido),
       data_recebimento: status?.data_recebimento || null,
     };
@@ -2822,7 +2841,7 @@ export async function getRecebimentosDoMes(ano, mesIndex) {
 
   const { data: porSessaoPacientes, error: errPS } = await supabase
     .from('patients')
-    .select('id, nome, telefone, email, cpf, tipo_emissao_fiscal, fiscal_frequencia_automatica, preco_sessao, preco_moeda')
+    .select('id, nome, telefone, email, cpf, documento_tipo, documento_numero, documento_pais, tipo_emissao_fiscal, fiscal_frequencia_automatica, preco_sessao, preco_moeda')
     .eq('tipo_cobranca', 'por_sessao');
   if (errPS) throw errPS;
 
@@ -2887,6 +2906,9 @@ export async function getRecebimentosDoMes(ano, mesIndex) {
         telefone: p.telefone || null,
         email: p.email || null,
         cpf: p.cpf || null,
+        documento_tipo: p.documento_tipo || 'cpf',
+        documento_numero: p.documento_numero || null,
+        documento_pais: p.documento_pais || null,
         // Antes era `valor > 0`, ou seja: "recebi ALGUMA coisa" — um
         // analisante com 4 sessões e 1 paga aparecia como quitado. Agora só
         // é recebido quando não sobra nada em aberto.
@@ -3105,7 +3127,7 @@ export async function getConfiguracaoFiscal(patientId) {
   const { supabase } = require('./supabase');
   const { data, error } = await supabase
     .from('patients')
-    .select('id, nome, email, cpf, tipo_cobranca, tipo_emissao_fiscal, fiscal_frequencia_automatica, fiscal_dia_semana, fiscal_dia_mes, dia_pagamento, fiscal_ultimo_envio_semanal, fiscal_ultimo_envio_mensal')
+    .select('id, nome, email, cpf, documento_tipo, documento_numero, documento_pais, tipo_cobranca, tipo_emissao_fiscal, fiscal_frequencia_automatica, fiscal_dia_semana, fiscal_dia_mes, dia_pagamento, fiscal_ultimo_envio_semanal, fiscal_ultimo_envio_mensal')
     .eq('id', patientId)
     .single();
   if (error) throw error;

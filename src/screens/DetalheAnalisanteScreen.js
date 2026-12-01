@@ -87,6 +87,8 @@ function getItemTipoLabel(item) {
   // Registros salvos antes da correção do Novo Registro gravavam o tipo
   // (sessão/estudo/outro) na coluna `type` por engano, em vez de `category`
   // — sem esse fallback, todo registro antigo caía no rótulo genérico "Nota".
+  // Imagem guardada como registro (fica na pasta Outros): rótulo próprio.
+  if (item.type === 'image') return { icon: 'image-outline', label: 'Imagem', color: '#975451', bg: '#F1E4E3' };
   const cat = item.category || (['sessao', 'estudo', 'outro'].includes(item.type) ? item.type : null);
   if (cat === 'sessao') return { icon: 'document-text-outline', label: 'Sessão Anotada', color: '#7D6540', bg: '#F2E9DC' };
   if (cat === 'estudo') return { icon: 'library-outline', label: 'Estudo', color: '#675A9A', bg: '#E2DFEF' };

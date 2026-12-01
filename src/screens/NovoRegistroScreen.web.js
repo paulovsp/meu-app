@@ -14,9 +14,11 @@
 // O que é gravado é exatamente o que o celular grava (NovoRegistroScreen.js):
 // a mesma introdução automática, o mesmo HTML seguro, a mesma ligação com o
 // compromisso pela data da sessão. O leitor de texto de foto é só do
-// celular, por isso não aparece aqui.
+// celular, por isso não aparece aqui. Guardar uma imagem como registro
+// (tipo "Outros") funciona aqui também, com o mesmo armazenamento privado.
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, ScrollView, Pressable, TextInput, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, Pressable, TextInput, Alert, ActivityIndicator, Image } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -31,6 +33,9 @@ import { useBloqueioArquivo } from '../hooks/useBloqueioArquivo';
 import { papel, tinta, salvia, semantica } from '../theme';
 import { Botao, Segmentos, Carregando, estilosUi as u } from '../web/ui';
 import { estilosSemEscala } from '../web/larguraMaxima';
+import {
+  enviarImagemRegistro, linkDaImagem, apagarImagemRegistro, ehRegistroDeImagem,
+} from '../services/imagensRegistro';
 
 const TIPOS_REGISTRO = [
   { valor: 'sessao', label: 'Sessão' },
@@ -52,6 +57,10 @@ const TIPO_CONTEXTO = {
     rotulo: 'registro complementar',
     descricao: 'informações diversas — administrativas, anexos ou observações gerais — que não se enquadram como sessão ou estudo',
   },
+  imagem: {
+    rotulo: 'imagem guardada',
+    descricao: 'uma imagem (foto, desenho ou documento digitalizado) guardada como registro, com as observações escritas pelo analista',
+  },
 };
 
 function dataDigitadaValida(dataBR) {
@@ -68,8 +77,8 @@ function formatarDataExtenso(data) {
   return `${dataFmt} às ${horaFmt}`;
 }
 
-function gerarIntroducao(tipoValor, pacienteNome, data) {
-  const info = TIPO_CONTEXTO[tipoValor] || TIPO_CONTEXTO.outro;
+function gerarIntroducao(tipoValor, pacienteNome, data, comImagem = false) {
+  const info = (comImagem && TIPO_CONTEXTO.imagem) || TIPO_CONTEXTO[tipoValor] || TIPO_CONTEXTO.outro;
   const nome = pacienteNome || 'analisante não identificado';
   return `Registro do tipo ${info.rotulo}, referente ao analisante ${nome}, `
     + `criado em ${formatarDataExtenso(data)}. Este documento contém ${info.descricao}.`;
@@ -79,7 +88,8 @@ function removerIntroducaoAutomatica(conteudoCompleto) {
   const texto = conteudoCompleto || '';
   if (!texto.startsWith('Registro do tipo ')) return texto;
   const idx = texto.indexOf('\n\n');
-  return idx !== -1 ? texto.slice(idx + 2) : texto;
+  // Só a introdução, sem texto depois (imagem salva sem observações).
+  return idx !== -1 ? texto.slice(idx + 2) : '';
 }
 
 function escaparHtml(t) {
@@ -137,6 +147,51 @@ export default function NovoRegistroScreen() {
   const [alturaTexto, setAlturaTexto] = useState(420);
   const mexeu = useRef(false);
 
+  // Imagem guardada como registro (tipo "Outros"): a nova só sobe ao salvar.
+  const [imagemGuardada, setImagemGuardada] = useState(
+    ehRegistroDeImagem(registroExistente) ? registroExistente.file_uri : null
+  );
+  const [imagemNova, setImagemNova] = useState(null);
+  const [linkGuardada, setLinkGuardada] = useState(null);
+  const temImagem = !!(imagemNova || imagemGuardada);
+  const previaImagem = imagemNova?.uri || linkGuardada;
+
+  useEffect(() => {
+    if (!imagemGuardada) { setLinkGuardada(null); return undefined; }
+    let cancelado = false;
+    linkDaImagem(imagemGuardada).then((url) => { if (!cancelado) setLinkGuardada(url); }).catch(() => {});
+    return () => { cancelado = true; };
+  }, [imagemGuardada]);
+
+  async function escolherImagem() {
+    try {
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsEditing: false });
+      if (r.canceled) return;
+      const asset = r.assets?.[0];
+      if (!asset?.uri) return;
+      mexeu.current = true;
+      setImagemNova(asset);
+      setTipo('outro');
+    } catch (e) {
+      Alert.alert('Erro ao escolher imagem', e?.message || 'Tente de novo.');
+    }
+  }
+
+  function tirarImagem() {
+    mexeu.current = true;
+    setImagemNova(null);
+    setImagemGuardada(null);
+  }
+
+  function mudarTipo(v) {
+    if (temImagem && v !== 'outro') {
+      Alert.alert('Registro com imagem', 'A imagem fica guardada em registros do tipo "Outros". Para mudar o tipo, tire a imagem primeiro.');
+      return;
+    }
+    mexeu.current = true;
+    setTipo(v);
+  }
+
   useEffect(() => {
     listarPacientes()
       .then((todos) => {
@@ -170,10 +225,18 @@ export default function NovoRegistroScreen() {
       return;
     }
     const texto = conteudo.trim();
-    if (!texto) { Alert.alert('Registro vazio', 'Escreva algo antes de salvar.'); return; }
+    const imagemNoRegistro = tipo === 'outro' && temImagem;
+    if (!texto && !imagemNoRegistro) { Alert.alert('Registro vazio', 'Escreva algo antes de salvar.'); return; }
 
     setSalvando(true);
+    const caminhoAntigo = ehRegistroDeImagem(registroExistente) ? registroExistente.file_uri : null;
+    let caminhoImagem = imagemNoRegistro ? imagemGuardada : null;
+    let enviouNova = false;
     try {
+      if (imagemNoRegistro && imagemNova) {
+        caminhoImagem = await enviarImagemRegistro(paciente.id, imagemNova);
+        enviouNova = true;
+      }
       let appointmentId = null;
       let dataISO = null;
       if (tipo === 'sessao') {
@@ -186,23 +249,28 @@ export default function NovoRegistroScreen() {
       const dataIntro = tipo === 'sessao'
         ? new Date(`${dataISO}T12:00:00`)
         : (editando && registroExistente.date ? new Date(registroExistente.date) : new Date());
-      const final = `${gerarIntroducao(tipo, paciente.nome, dataIntro)}\n\n${textoParaHtmlSeguro(texto)}`;
+      const intro = gerarIntroducao(tipo, paciente.nome, dataIntro, !!caminhoImagem);
+      const final = texto ? `${intro}\n\n${textoParaHtmlSeguro(texto)}` : intro;
+      const tipoArquivo = caminhoImagem ? 'image' : 'text';
       if (editando) {
         await editRecord(registroExistente.id, {
-          type: 'text', title: titulo.trim(), content: final, category: tipo,
+          type: tipoArquivo, title: titulo.trim(), content: final, category: tipo,
+          ...(caminhoImagem || caminhoAntigo ? { fileUri: caminhoImagem } : {}),
           ...(tipo === 'sessao' ? { appointmentId, dataRegistro: dataISO } : {}),
         });
       } else {
-        await addRecord(paciente.id, 'text', titulo.trim(), final, null, null, tipo, 'livre', appointmentId, dataISO);
+        await addRecord(paciente.id, tipoArquivo, titulo.trim(), final, caminhoImagem, null, tipo, 'livre', appointmentId, dataISO);
       }
+      if (caminhoAntigo && caminhoAntigo !== caminhoImagem) await apagarImagemRegistro(caminhoAntigo);
       mexeu.current = false;
       Alert.alert(editando ? 'Alterações salvas' : 'Registro salvo', '', [{ text: 'OK', onPress: () => navigation.goBack() }]);
     } catch (e) {
+      if (enviouNova && caminhoImagem) await apagarImagemRegistro(caminhoImagem);
       Alert.alert('Erro', mensagemDeErro(e, 'Falha ao salvar.'));
     } finally {
       setSalvando(false);
     }
-  }, [salvando, paciente, titulo, tipo, dataSessao, conteudo, editando, registroExistente, navigation]);
+  }, [salvando, paciente, titulo, tipo, dataSessao, conteudo, editando, registroExistente, navigation, temImagem, imagemNova, imagemGuardada]);
 
   // Ctrl+S (ou Cmd+S) salva.
   const salvarRef = useRef(salvar);
@@ -286,7 +354,7 @@ export default function NovoRegistroScreen() {
                 <Text style={s.rotulo}>{editando ? 'EDITANDO REGISTRO DE' : 'NOVO REGISTRO PARA'}</Text>
                 <Text style={s.nomeCliente}>{paciente.nome}</Text>
               </View>
-              <Segmentos opcoes={TIPOS_REGISTRO} valor={tipo} onChange={(v) => { mexeu.current = true; setTipo(v); }} />
+              <Segmentos opcoes={TIPOS_REGISTRO} valor={tipo} onChange={mudarTipo} />
             </View>
 
             <View style={s.camposLinha}>
@@ -320,11 +388,42 @@ export default function NovoRegistroScreen() {
               <Text style={u.detalhe}>A data liga este registro à sessão da agenda nesse dia, se houver.</Text>
             ) : null}
 
+            {tipo === 'outro' ? (
+              temImagem ? (
+                <View style={s.imagemBox}>
+                  {previaImagem ? (
+                    <Image source={{ uri: previaImagem }} style={s.imagemPrevia} resizeMode="contain" accessibilityLabel="Imagem do registro" />
+                  ) : (
+                    <View style={[s.imagemPrevia, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={salvia.tinta} /></View>
+                  )}
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    <Botao pequeno icone="swap-horizontal-outline" texto="Trocar imagem" onPress={escolherImagem} desabilitado={salvando} />
+                    <Botao pequeno perigo icone="trash-outline" texto="Tirar imagem" onPress={tirarImagem} desabilitado={salvando} />
+                  </View>
+                </View>
+              ) : (
+                <Pressable
+                  onPress={escolherImagem}
+                  accessibilityRole="button"
+                  style={({ hovered }) => [s.imagemEscolher, hovered && { borderColor: salvia.suave, backgroundColor: salvia.veu }]}
+                >
+                  <Ionicons name="image-outline" size={22} color={salvia.funda} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={s.imagemEscolherTitulo}>Guardar uma imagem como registro</Text>
+                    <Text style={u.detalhe}>
+                      Escolha uma foto, desenho ou documento digitalizado do computador. Ela fica guardada,
+                      protegida, na pasta do cliente, em Outros. Só você tem acesso. O texto abaixo é opcional.
+                    </Text>
+                  </View>
+                </Pressable>
+              )
+            ) : null}
+
             <TextInput
               value={conteudo}
               onChangeText={(t) => { mexeu.current = true; setConteudo(t); }}
               multiline
-              placeholder="Escreva aqui…"
+              placeholder={tipo === 'outro' && temImagem ? 'Observações sobre a imagem (opcional)…' : 'Escreva aqui…'}
               placeholderTextColor={tinta.t400}
               style={[s.texto, { height: alturaTexto }]}
               // No navegador a altura medida é a da própria caixa enquanto o texto
@@ -433,5 +532,15 @@ const s = estilosSemEscala({
   anteriorTitulo: { flex: 1, fontSize: 13, fontWeight: '600', color: tinta.t900 },
   anteriorTxt: { fontSize: 13, color: tinta.t700, lineHeight: 19 },
   anteriorMais: { fontSize: 12, fontWeight: '600', color: salvia.funda },
+  imagemBox: { gap: 10 },
+  imagemPrevia: {
+    width: '100%', height: 360, borderRadius: 10, backgroundColor: papel.alto,
+    borderWidth: 1, borderColor: papel.linha,
+  },
+  imagemEscolher: {
+    flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 10,
+    borderWidth: 1, borderStyle: 'dashed', borderColor: papel.linhaForte, cursor: 'pointer',
+  },
+  imagemEscolherTitulo: { fontSize: 14, fontWeight: '600', color: salvia.funda },
   aviso: { color: semantica.erro.tinta },
 });

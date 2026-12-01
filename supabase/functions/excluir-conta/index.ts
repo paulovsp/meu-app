@@ -12,7 +12,9 @@
 //
 //  2. Apaga as fotos do Storage. O bucket `avatars` é público (é uma foto
 //     de exibição) e `deleteUser` não toca nele: sem este passo, a foto e
-//     a capa de uma conta excluída continuavam acessíveis pela URL.
+//     a capa de uma conta excluída continuavam acessíveis pela URL. O
+//     bucket privado `registros` (imagens guardadas como registro, pastas
+//     "<user_id>/<patient_id>/") também é esvaziado: são dados clínicos.
 //
 //  3. `auth.admin.deleteUser`: todo o resto — profiles, patients e, em
 //     cascata, sessions, records, transcript_turns, availability_slots,
@@ -33,6 +35,7 @@ const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const MP_ACCESS_TOKEN = Deno.env.get('MERCADOPAGO_ACCESS_TOKEN')!;
 
 const BUCKET_FOTOS = 'avatars';
+const BUCKET_REGISTROS = 'registros';
 
 // A versão de computador (navegador) chama esta função de outro endereço;
 // sem estes cabeçalhos o navegador recusa a resposta. A proteção continua
@@ -101,6 +104,23 @@ Deno.serve(servir('excluir-conta', async (req) => {
       if (caminhos.length) await admin.storage.from(BUCKET_FOTOS).remove(caminhos);
     } catch (err) {
       console.error('excluir-conta: não consegui apagar as fotos.', { userId, err });
+    }
+
+    // 2b. As imagens guardadas como registro: uma pasta por cliente.
+    try {
+      const { data: pastas } = await admin.storage.from(BUCKET_REGISTROS).list(userId, { limit: 1000 });
+      for (const pasta of pastas || []) {
+        const base = `${userId}/${pasta.name}`;
+        for (let volta = 0; volta < 100; volta += 1) {
+          const { data: arquivos } = await admin.storage.from(BUCKET_REGISTROS).list(base, { limit: 100 });
+          const caminhos = (arquivos || []).filter((a) => a.id).map((a) => `${base}/${a.name}`);
+          if (!caminhos.length) break;
+          await admin.storage.from(BUCKET_REGISTROS).remove(caminhos);
+          if (caminhos.length < 100) break;
+        }
+      }
+    } catch (err) {
+      console.error('excluir-conta: não consegui apagar as imagens dos registros.', { userId, err });
     }
 
     // 3. Tudo o mais, em cascata.

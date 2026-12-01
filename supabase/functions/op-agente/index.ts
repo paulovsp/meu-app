@@ -28,6 +28,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { servir } from '../_shared/registrarEvento.ts';
 import { envelope, enviarEmail, escaparHtml } from '../_shared/emailDrSig.ts';
 import { lerInstalacoes, mesesRecentes } from '../_shared/playInstalacoes.ts';
+import { TAXA_REFERENCIA_USD_BRL } from '../_shared/creditoDoPlano.ts';
 import {
   apagarFacebook, listarFacebook, listarInstagram, publicarFacebook, publicarInstagram,
   validarImagens, validarTexto, verificarMeta,
@@ -244,7 +245,7 @@ async function financeiro(admin: Admin, mes: string) {
     receitaBrl: receita,
     ia: { cobradoPorProvedorUsd: porProvedor, creditosConcedidosUsd },
     assinaturas: statusRows || [],
-    cambio: { ptaxVenda: ptax, taxaReferenciaDoCodigo: 5.08 },
+    cambio: { ptaxVenda: ptax, taxaReferenciaDoCodigo: TAXA_REFERENCIA_USD_BRL },
   };
 }
 

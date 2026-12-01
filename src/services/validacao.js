@@ -245,6 +245,69 @@ export function calcularAnosEMeses(dataStr) {
   return { anos, meses };
 }
 
+/** Idade em anos completos ("46 anos") a partir do nascimento, sempre
+ * contada até hoje. null se a data faltar ou for inválida. */
+export function formatarIdade(nascimento, hoje = new Date()) {
+  const r = anosEMesesEntre(nascimento, hoje);
+  if (!r || r.anos < 0) return null;
+  return `${r.anos} ${r.anos === 1 ? 'ano' : 'anos'}`;
+}
+
+function paraData(valor) {
+  if (!valor) return null;
+  if (valor instanceof Date) return new Date(valor.getFullYear(), valor.getMonth(), valor.getDate());
+  const str = String(valor);
+  if (str.includes('/')) {
+    const [d, m, a] = str.split('/').map(Number);
+    return a && m && d ? new Date(a, m - 1, d) : null;
+  }
+  const d = dataISOParaData(str.slice(0, 10));
+  return d && !isNaN(d.getTime()) ? d : null;
+}
+
+/** { anos, meses } completos entre duas datas (calendário, sem fuso). */
+export function anosEMesesEntre(inicio, fim) {
+  const a = paraData(inicio);
+  const b = paraData(fim);
+  if (!a || !b) return null;
+  let anos = b.getFullYear() - a.getFullYear();
+  let meses = b.getMonth() - a.getMonth();
+  if (b.getDate() < a.getDate()) meses--;
+  if (meses < 0) { anos--; meses += 12; }
+  return { anos, meses };
+}
+
+const UM_DIA = 24 * 60 * 60 * 1000;
+
+/** Duração da análise: do início até a paralisação em aberto (ou até hoje,
+ * se a análise segue), descontando as paralisações que já tiveram retorno.
+ *
+ * Os dias parados são "empurrados" para a frente da data de início e a
+ * conta em anos e meses é feita no calendário a partir daí — sem
+ * paralisações anteriores, é exatamente a distância do início ao fim.
+ *
+ * Retorna { anos, meses, descontouParalisacoes } ou null sem data de início. */
+export function calcularDuracaoAnalise({ dataInicio, dataParalizacao, historico = [], hoje = new Date() }) {
+  const inicio = paraData(dataInicio);
+  if (!inicio) return null;
+  let fim = paraData(dataParalizacao) || paraData(hoje);
+  if (fim < inicio) fim = inicio;
+
+  let diasParados = 0;
+  for (const p of historico || []) {
+    const pi = paraData(p.data_inicio);
+    const pf = paraData(p.data_fim);
+    if (!pi || !pf) continue; // em aberto: já é o "fim" acima
+    const de = pi < inicio ? inicio : pi;
+    const ate = pf > fim ? fim : pf;
+    if (ate > de) diasParados += Math.round((ate - de) / UM_DIA);
+  }
+
+  const inicioEfetivo = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + diasParados);
+  const r = inicioEfetivo > fim ? { anos: 0, meses: 0 } : anosEMesesEntre(inicioEfetivo, fim);
+  return { ...r, descontouParalisacoes: diasParados > 0 };
+}
+
 /** { anos, meses } -> "X anos e Y meses" (plural em português). */
 export function formatarAnosEMeses(obj) {
   if (!obj) return null;

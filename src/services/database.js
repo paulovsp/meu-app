@@ -144,6 +144,9 @@ export async function contarDadosDoPaciente(patientId) {
 // `on delete cascade` nas FKs definidas nas migrations do Supabase.
 export async function deletarPaciente(id) {
   const { supabase } = require('./supabase');
+  // As imagens guardadas como registro ficam no Storage, fora do cascade:
+  // apaga antes, senão sobrariam arquivos de um cliente que não existe mais.
+  await require('./imagensRegistro').apagarImagensDoPaciente(id);
   const { error } = await supabase.from('patients').delete().eq('id', id);
   if (error) throw error;
 }
@@ -215,13 +218,20 @@ export async function getRecordById(id) {
 
 export async function deleteRecord(id) {
   const { supabase } = require('./supabase');
-  const { error } = await supabase.from('records').delete().eq('id', id);
+  const { data: apagados, error } = await supabase
+    .from('records').delete().eq('id', id).select('type, file_uri');
   if (error) throw error;
+  // Registro que era uma imagem guardada: o arquivo vai junto.
+  const { ehRegistroDeImagem, apagarImagemRegistro } = require('./imagensRegistro');
+  for (const r of apagados || []) {
+    if (ehRegistroDeImagem(r)) await apagarImagemRegistro(r.file_uri);
+  }
 }
 
-export async function editRecord(id, { type, title, content, category, appointmentId, dataRegistro }) {
+export async function editRecord(id, { type, title, content, category, appointmentId, dataRegistro, fileUri }) {
   const { supabase } = require('./supabase');
   const payload = { type: type || null, title: title || '', content: content || '', category: category || null };
+  if (fileUri !== undefined) payload.file_uri = fileUri || null;
   if (appointmentId !== undefined) payload.appointment_id = appointmentId || null;
   if (dataRegistro !== undefined) payload.date = dataRegistro;
   const { error } = await supabase

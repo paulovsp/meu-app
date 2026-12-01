@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   Alert,
   Platform,
+  Modal,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +22,20 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import CabecalhoTela from '../components/CabecalhoTela';
 import HtmlNoNavegador from '../web/HtmlNoNavegador';
 import { marcarRegistro } from '../services/buscaPropria';
+import {
+  ehRegistroDeImagem, linkDaImagem, baixarImagemParaCompartilhar,
+} from '../services/imagensRegistro';
+
+// Visualizador em tela cheia da imagem guardada (celular): uma página
+// simples dentro do WebView, que já sabe ampliar com dois dedos.
+function paginaDaImagem(url) {
+  const seguro = String(url).replace(/"/g, '&quot;');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=8, user-scalable=yes">
+<style>html,body{margin:0;height:100%;background:#1E1C1A}body{display:flex;align-items:center;justify-content:center}
+img{max-width:100%;max-height:100%;object-fit:contain}</style></head>
+<body><img src="${seguro}" alt=""></body></html>`;
+}
 
 // ⚠️ NOVO: Labels de autor
 const AUTHOR_LABELS = {
@@ -60,6 +75,48 @@ export default function DetalheRegistroScreen() {
   const { width } = useWindowDimensions();
   const [loading, setLoading] = useState(false);
   const [webViewHeight, setWebViewHeight] = useState(300);
+
+  // Imagem guardada como registro: o link (temporário, 1 hora) é pedido
+  // ao abrir a tela; o arquivo em si fica no armazenamento privado.
+  const imagemGuardada = ehRegistroDeImagem(record) ? record.file_uri : null;
+  const [linkImagem, setLinkImagem] = useState(null);
+  const [erroImagem, setErroImagem] = useState(false);
+  const [telaCheia, setTelaCheia] = useState(false);
+  const [compartilhando, setCompartilhando] = useState(false);
+  useEffect(() => {
+    if (!imagemGuardada) { setLinkImagem(null); return undefined; }
+    let cancelado = false;
+    setErroImagem(false);
+    linkDaImagem(imagemGuardada)
+      .then((url) => { if (!cancelado) setLinkImagem(url); })
+      .catch(() => { if (!cancelado) setErroImagem(true); });
+    return () => { cancelado = true; };
+  }, [imagemGuardada]);
+
+  const ampliarImagem = () => {
+    if (!linkImagem) return;
+    // Computador: abre numa aba nova, no tamanho original (o navegador amplia).
+    if (Platform.OS === 'web') { window.open(linkImagem, '_blank', 'noopener'); return; }
+    setTelaCheia(true);
+  };
+
+  const compartilharImagem = async () => {
+    if (!imagemGuardada) return;
+    setCompartilhando(true);
+    try {
+      const disponivel = await Sharing.isAvailableAsync();
+      if (!disponivel) {
+        Alert.alert('Indisponível', 'Não é possível compartilhar arquivos neste aparelho.');
+        return;
+      }
+      const local = await baixarImagemParaCompartilhar(imagemGuardada, record.title);
+      await Sharing.shareAsync(local, { mimeType: 'image/jpeg', dialogTitle: record.title || 'Imagem' });
+    } catch (e) {
+      Alert.alert('Erro', 'Não foi possível compartilhar a imagem.\n' + (e?.message || ''));
+    } finally {
+      setCompartilhando(false);
+    }
+  };
 
   const authorInfo = AUTHOR_LABELS[record.author] || AUTHOR_LABELS.analyst;
 
@@ -221,10 +278,71 @@ export default function DetalheRegistroScreen() {
 
       <View style={styles.divider} />
 
+      {/* Imagem guardada como registro (armazenamento privado) — vem
+          antes do texto, que nesse caso são as observações sobre ela. */}
+      {imagemGuardada ? (
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Imagem</Text>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={ampliarImagem}
+            disabled={!linkImagem}
+            accessibilityRole="imagebutton"
+            accessibilityLabel="Ampliar a imagem"
+          >
+            {linkImagem ? (
+              <Image source={{ uri: linkImagem }} style={styles.imagemGuardada} resizeMode="contain" />
+            ) : (
+              <View style={[styles.imagemGuardada, styles.imagemCarregando]}>
+                {erroImagem
+                  ? <Text style={styles.emptyText}>Não consegui abrir a imagem. Confira a internet e tente de novo.</Text>
+                  : <ActivityIndicator color="#497363" />}
+              </View>
+            )}
+          </TouchableOpacity>
+          <View style={styles.imagemAcoes}>
+            <TouchableOpacity style={[styles.btnAbrir, styles.flex1]} onPress={ampliarImagem} disabled={!linkImagem}>
+              <Ionicons name="expand-outline" size={18} color="#fff" />
+              <Text style={styles.btnAbrirTxt}>{Platform.OS === 'web' ? 'Abrir em tamanho original' : 'Ampliar'}</Text>
+            </TouchableOpacity>
+            {Platform.OS !== 'web' ? (
+              <TouchableOpacity style={[styles.btnSecundario, styles.flex1]} onPress={compartilharImagem} disabled={compartilhando}>
+                {compartilhando
+                  ? <ActivityIndicator size="small" color="#497363" />
+                  : <Ionicons name="share-outline" size={18} color="#497363" />}
+                <Text style={styles.btnSecundarioTxt}>Compartilhar</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          {Platform.OS !== 'web' ? (
+            <Modal visible={telaCheia} animationType="fade" onRequestClose={() => setTelaCheia(false)} statusBarTranslucent>
+              <View style={styles.telaCheia}>
+                {linkImagem ? (
+                  <WebView
+                    originWhitelist={['*']}
+                    source={{ html: paginaDaImagem(linkImagem) }}
+                    style={styles.telaCheiaWeb}
+                    setBuiltInZoomControls
+                    setDisplayZoomControls={false}
+                  />
+                ) : null}
+                <TouchableOpacity
+                  style={[styles.telaCheiaFechar, { top: insets.top + 12 }]}
+                  onPress={() => setTelaCheia(false)}
+                  accessibilityLabel="Fechar"
+                >
+                  <Ionicons name="close" size={26} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+            </Modal>
+          ) : null}
+        </View>
+      ) : null}
+
       {/* Conteúdo HTML */}
       {record.content ? (
         <View style={styles.section}>
-          <Text style={styles.sectionLabel}>Conteúdo</Text>
+          <Text style={styles.sectionLabel}>{imagemGuardada ? 'Observações' : 'Conteúdo'}</Text>
           {busca && conteudoMarcado ? (
             <TouchableOpacity
               style={styles.destaqueBusca}
@@ -269,8 +387,8 @@ Este registro contém falas alternadas entre analista (A:) e analisante (P:).
         </View>
       ) : null}
 
-      {/* Imagem */}
-      {record.file_uri && record.type === 'image' ? (
+      {/* Imagem (registros antigos, com endereço direto) */}
+      {record.file_uri && record.type === 'image' && !imagemGuardada ? (
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>Imagem</Text>
           <Image source={{ uri: record.file_uri }} style={styles.image} resizeMode="contain" />
@@ -346,6 +464,21 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#EAE5DC',
   },
   image:        { width: '100%', height: 300, borderRadius: 12, backgroundColor: '#EAE5DC', marginBottom: 12 },
+  imagemGuardada: { width: '100%', height: 380, borderRadius: 12, backgroundColor: '#EAE5DC', marginBottom: 12 },
+  imagemCarregando: { alignItems: 'center', justifyContent: 'center', padding: 20 },
+  imagemAcoes: { flexDirection: 'row', gap: 10 },
+  flex1: { flex: 1 },
+  btnSecundario: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+    backgroundColor: '#E3EAF1', borderRadius: 10, padding: 14, borderWidth: 1, borderColor: '#C4D3E0',
+  },
+  btnSecundarioTxt: { color: '#497363', fontWeight: '500', fontSize: 15, lineHeight: 22 },
+  telaCheia: { flex: 1, backgroundColor: '#1E1C1A' },
+  telaCheiaWeb: { flex: 1, backgroundColor: '#1E1C1A' },
+  telaCheiaFechar: {
+    position: 'absolute', right: 14, width: 44, height: 44, borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center',
+  },
   fileBox:      { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#E3EAF1', borderRadius: 10, padding: 14, marginBottom: 12 },
   fileUri: { flex: 1, fontSize: 13, color: '#497363', lineHeight: 19 },
   btnAbrir:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#497363', borderRadius: 10, padding: 14 },

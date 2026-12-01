@@ -12,6 +12,7 @@ import {
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -27,6 +28,9 @@ import {
 } from '../services/validacao';
 import { useBloqueioAssinatura } from '../hooks/useBloqueioAssinatura';
 import { useBloqueioArquivo } from '../hooks/useBloqueioArquivo';
+import {
+  enviarImagemRegistro, linkDaImagem, apagarImagemRegistro, ehRegistroDeImagem,
+} from '../services/imagensRegistro';
 
 const MEDIA_IMAGES = ['images'];
 
@@ -54,6 +58,12 @@ const TIPO_CONTEXTO = {
     rotulo: 'registro complementar',
     descricao: 'informações diversas — administrativas, anexos ou observações gerais — que não se enquadram como sessão ou estudo',
   },
+  // Registro do tipo "Outros" com uma imagem guardada (foto, desenho,
+  // documento digitalizado). O texto, se houver, são as observações.
+  imagem: {
+    rotulo: 'imagem guardada',
+    descricao: 'uma imagem (foto, desenho ou documento digitalizado) guardada como registro, com as observações escritas pelo analista',
+  },
 };
 
 // ─── caixa de texto simples, sem nenhuma formatação — cresce até um teto
@@ -79,8 +89,8 @@ function formatarDataExtenso(data) {
   return `${dataFmt} às ${horaFmt}`;
 }
 
-function gerarIntroducao(tipoValor, pacienteNome, data) {
-  const info = TIPO_CONTEXTO[tipoValor] || TIPO_CONTEXTO.outro;
+function gerarIntroducao(tipoValor, pacienteNome, data, comImagem = false) {
+  const info = (comImagem && TIPO_CONTEXTO.imagem) || TIPO_CONTEXTO[tipoValor] || TIPO_CONTEXTO.outro;
   const nome = pacienteNome || 'analisante não identificado';
   return (
     `Registro do tipo ${info.rotulo}, referente ao analisante ${nome}, ` +
@@ -96,7 +106,8 @@ function removerIntroducaoAutomatica(conteudoCompleto) {
   const texto = conteudoCompleto || '';
   if (!texto.startsWith('Registro do tipo ')) return texto;
   const idx = texto.indexOf('\n\n');
-  return idx !== -1 ? texto.slice(idx + 2) : texto;
+  // Só a introdução, sem texto depois (imagem salva sem observações).
+  return idx !== -1 ? texto.slice(idx + 2) : '';
 }
 
 function escaparHtml(texto) {
@@ -183,6 +194,27 @@ export default function NovoRegistroScreen() {
     () => htmlParaTextoPlano(removerIntroducaoAutomatica(registroExistente?.content))
   );
   const [alturaEditor, setAlturaEditor] = useState(ALTURA_BASE_EDITOR);
+
+  // ─── imagem guardada como registro (só no tipo "Outros") ─────────────
+  // `imagemNova`: a foto recém-escolhida (asset do image-picker), ainda no
+  // aparelho — só sobe para o armazenamento privado ao salvar.
+  // `imagemGuardada`: o caminho da que já está guardada (ao editar).
+  const [imagemGuardada, setImagemGuardada] = useState(
+    ehRegistroDeImagem(registroExistente) ? registroExistente.file_uri : null
+  );
+  const [imagemNova, setImagemNova] = useState(null);
+  const [linkGuardada, setLinkGuardada] = useState(null);
+  const temImagem = !!(imagemNova || imagemGuardada);
+  const previaImagem = imagemNova?.uri || linkGuardada;
+
+  useEffect(() => {
+    if (!imagemGuardada) { setLinkGuardada(null); return undefined; }
+    let cancelado = false;
+    linkDaImagem(imagemGuardada)
+      .then((url) => { if (!cancelado) setLinkGuardada(url); })
+      .catch(() => {});
+    return () => { cancelado = true; };
+  }, [imagemGuardada]);
 
   // ─── teclado ──────────────────────────────────────────────────────────
   // No Android (SDK 54, edge-to-edge) a janela não encolhe mais quando o
@@ -309,6 +341,40 @@ export default function NovoRegistroScreen() {
     }
   }
 
+  // Escolhe a imagem a guardar (câmera ou galeria). Não lê texto nenhum:
+  // a foto em si é o registro.
+  async function escolherImagemParaGuardar(origem) {
+    try {
+      const camera = origem === 'camera';
+      const perm = camera
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (perm.status !== 'granted') {
+        Alert.alert('Permissão negada', camera ? 'Precisamos de acesso à câmera.' : 'Precisamos de acesso à galeria.');
+        return;
+      }
+      const opcoes = { mediaTypes: MEDIA_IMAGES, quality: 1, allowsEditing: false };
+      const result = camera
+        ? await ImagePicker.launchCameraAsync(opcoes)
+        : await ImagePicker.launchImageLibraryAsync(opcoes);
+      if (result.canceled) return;
+      const asset = result.assets?.[0];
+      if (!asset?.uri) throw new Error('Não encontrei a imagem escolhida.');
+      setImagemNova(asset);
+      setTipo('outro');
+    } catch (err) {
+      console.error('[escolherImagemParaGuardar]', err);
+      Alert.alert('Erro ao escolher imagem', err?.message || 'Tente de novo.');
+    }
+  }
+
+  function tirarImagem() {
+    Alert.alert('Tirar a imagem?', 'A imagem sai deste registro quando você salvar.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Tirar', style: 'destructive', onPress: () => { setImagemNova(null); setImagemGuardada(null); } },
+    ]);
+  }
+
   async function salvar() {
     if (!paciente) {
       Alert.alert('Selecione um analisante', 'Escolha um analisante antes de salvar.');
@@ -326,13 +392,25 @@ export default function NovoRegistroScreen() {
       return;
     }
     const textoDigitado = conteudo.trim();
-    if (!textoDigitado) {
+    // Com imagem, o texto é opcional (são as observações sobre ela).
+    const imagemNoRegistro = tipo === 'outro' && temImagem;
+    if (!textoDigitado && !imagemNoRegistro) {
       Alert.alert('Conteúdo vazio', 'Escreva algo antes de salvar.');
       return;
     }
 
     setSalvando(true);
+    // Caminho da imagem que este registro vai guardar, e a antiga a apagar
+    // depois de salvo (se foi trocada ou tirada).
+    const caminhoAntigo = ehRegistroDeImagem(registroExistente) ? registroExistente.file_uri : null;
+    let caminhoImagem = imagemNoRegistro ? imagemGuardada : null;
+    let enviouNova = false;
     try {
+      if (imagemNoRegistro && imagemNova) {
+        setProcessando('Guardando a imagem...');
+        caminhoImagem = await enviarImagemRegistro(paciente.id, imagemNova);
+        enviouNova = true;
+      }
       // Sempre reconsulta o compromisso a partir do valor ATUAL do campo de
       // data (não do que veio por parâmetro do check-in) — se a usuária
       // corrigir a data, a ligação tem que seguir a correção, não o
@@ -357,14 +435,20 @@ export default function NovoRegistroScreen() {
       const dataIntroducao = tipo === 'sessao'
         ? new Date(`${dataRegistroISO}T12:00:00`)
         : (editando && registroExistente.date ? new Date(registroExistente.date) : new Date());
-      const introducao = gerarIntroducao(tipo, paciente.nome, dataIntroducao);
-      const conteudoFinal = `${introducao}\n\n${textoParaHtmlSeguro(textoDigitado)}`;
+      const introducao = gerarIntroducao(tipo, paciente.nome, dataIntroducao, !!caminhoImagem);
+      const conteudoFinal = textoDigitado
+        ? `${introducao}\n\n${textoParaHtmlSeguro(textoDigitado)}`
+        : introducao;
+      const tipoArquivo = caminhoImagem ? 'image' : 'text';
       if (editando) {
         await editRecord(registroExistente.id, {
-          type: 'text',
+          type: tipoArquivo,
           title: titulo.trim(),
           content: conteudoFinal,
           category: tipo,
+          // Só mexe no arquivo quando o registro tem ou tinha imagem — um
+          // registro de texto antigo com outro anexo fica como estava.
+          ...(caminhoImagem || caminhoAntigo ? { fileUri: caminhoImagem } : {}),
           // Só manda esses dois campos quando o tipo é "Sessão" — pra
           // estudo/outro, `editRecord` não deve mexer em appointment_id/date
           // (undefined = "não alterar", ver a função em database.js).
@@ -374,12 +458,16 @@ export default function NovoRegistroScreen() {
         // `category` (não `type`) é onde o tipo sessão/estudo/outro deve ir
         // — é o que DetalheAnalisanteScreen.js lê pra escolher o rótulo/cor
         // do item na lista.
-        await addRecord(paciente.id, 'text', titulo.trim(), conteudoFinal, null, null, tipo, 'livre', appointmentIdFinal, dataRegistroISO);
+        await addRecord(paciente.id, tipoArquivo, titulo.trim(), conteudoFinal, caminhoImagem, null, tipo, 'livre', appointmentIdFinal, dataRegistroISO);
       }
+      if (caminhoAntigo && caminhoAntigo !== caminhoImagem) await apagarImagemRegistro(caminhoAntigo);
       Alert.alert(editando ? 'Alterações salvas!' : 'Salvo!', '', [{ text: 'OK', onPress: () => navigation.goBack() }]);
     } catch (err) {
+      // A imagem subiu mas o registro não foi gravado: não deixa a foto solta.
+      if (enviouNova && caminhoImagem) await apagarImagemRegistro(caminhoImagem);
       Alert.alert('Erro', mensagemDeErro(err, 'Falha ao salvar.'));
     } finally {
+      setProcessando('');
       setSalvando(false);
     }
   }
@@ -440,7 +528,13 @@ export default function NovoRegistroScreen() {
               <TouchableOpacity
                 key={t.valor}
                 style={[s.tipoBtn, tipo === t.valor && s.tipoBtnActive]}
-                onPress={() => setTipo(t.valor)}
+                onPress={() => {
+                  if (temImagem && t.valor !== 'outro') {
+                    Alert.alert('Registro com imagem', 'A imagem fica guardada em registros do tipo "Outros". Para mudar o tipo, tire a imagem primeiro.');
+                    return;
+                  }
+                  setTipo(t.valor);
+                }}
               >
                 <Text style={[s.tipoBtnText, tipo === t.valor && s.tipoBtnTextActive]}>
                   {t.label}
@@ -451,7 +545,7 @@ export default function NovoRegistroScreen() {
           <View style={s.introPreviewBox}>
             <Text style={s.introPreviewLabel}>Introdução automática do arquivo:</Text>
             <Text style={s.introPreviewText}>
-              {gerarIntroducao(tipo, paciente?.nome, new Date())}
+              {gerarIntroducao(tipo, paciente?.nome, new Date(), tipo === 'outro' && temImagem)}
             </Text>
           </View>
         </View>
@@ -488,7 +582,57 @@ export default function NovoRegistroScreen() {
           />
         </View>
 
-        {ocrSuportado && (
+        {tipo === 'outro' && (
+          <View style={s.fieldGroup}>
+            <Text style={s.label}>Guardar imagem como registro</Text>
+            {temImagem ? (
+              <View style={s.imagemBox}>
+                {previaImagem ? (
+                  <Image source={{ uri: previaImagem }} style={s.imagemPrevia} resizeMode="contain" />
+                ) : (
+                  <View style={[s.imagemPrevia, s.imagemCarregando]}>
+                    <ActivityIndicator color="#497363" />
+                  </View>
+                )}
+                <View style={s.importRow}>
+                  <TouchableOpacity style={s.importBtn} onPress={() => escolherImagemParaGuardar('galeria')} disabled={salvando}>
+                    <Ionicons name="swap-horizontal-outline" size={19} color="#497363" />
+                    <Text style={s.importBtnText}>Trocar</Text>
+                  </TouchableOpacity>
+                  {ocrSuportado && imagemNova ? (
+                    <TouchableOpacity style={s.importBtn} onPress={() => processarImagem(imagemNova.uri)} disabled={!!processando || salvando}>
+                      <Ionicons name="text-outline" size={19} color="#497363" />
+                      <Text style={s.importBtnText}>Ler o texto</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  <TouchableOpacity style={[s.importBtn, s.imagemTirarBtn]} onPress={tirarImagem} disabled={salvando}>
+                    <Ionicons name="trash-outline" size={19} color="#975451" />
+                    <Text style={[s.importBtnText, { color: '#975451' }]}>Tirar</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <>
+                <Text style={s.importHint}>
+                  A própria imagem vira o registro e fica guardada, protegida, na pasta do analisante,
+                  em Outros. Só você tem acesso. Escrever algo abaixo é opcional.
+                </Text>
+                <View style={s.importRow}>
+                  <TouchableOpacity style={s.importBtn} onPress={() => escolherImagemParaGuardar('camera')}>
+                    <Ionicons name="camera-outline" size={19} color="#497363" style={s.importBtnIcon} />
+                    <Text style={s.importBtnText}>Fotografar</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={s.importBtn} onPress={() => escolherImagemParaGuardar('galeria')}>
+                    <Ionicons name="image-outline" size={19} color="#497363" style={s.importBtnIcon} />
+                    <Text style={s.importBtnText}>Galeria</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        )}
+
+        {ocrSuportado && !(tipo === 'outro' && temImagem) && (
           <View style={s.fieldGroup}>
             <Text style={s.label}>Importar texto via imagem</Text>
             <Text style={s.importHint}>
@@ -516,7 +660,7 @@ export default function NovoRegistroScreen() {
         )}
 
         <View style={s.fieldGroup} onLayout={(e) => { yCampos.current.conteudo = e.nativeEvent.layout.y; }}>
-          <Text style={s.label}>Conteúdo</Text>
+          <Text style={s.label}>{tipo === 'outro' && temImagem ? 'Observações (opcional)' : 'Conteúdo'}</Text>
           {/* Caixa de texto simples — cresce até 3x a altura inicial
               acompanhando o texto; passado isso, rola por dentro dela
               mesma (scroll nativo do TextInput multiline). */}
@@ -642,6 +786,13 @@ const s = StyleSheet.create({
     padding: 14,
   },
   processandoText: { fontSize: 14, color: '#497363', lineHeight: 20 },
+  imagemBox: { gap: 10 },
+  imagemPrevia: {
+    width: '100%', height: 260, borderRadius: 12,
+    backgroundColor: '#EAE5DC', borderWidth: 1, borderColor: '#EAE5DC',
+  },
+  imagemCarregando: { alignItems: 'center', justifyContent: 'center' },
+  imagemTirarBtn: { backgroundColor: '#F1E4E3', borderColor: '#E3C9C7' },
 
   // Cresce com `alturaEditor` (state, ver onContentSizeChange) até no
   // máximo ALTURA_MAX_EDITOR — passado isso, o próprio TextInput rola por

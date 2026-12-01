@@ -188,3 +188,44 @@ describe('interpretarDataDigitada', () => {
     expect(mascararDataBR('230920261234')).toBe('23/09/2026');
   });
 });
+
+describe('idade e duração da análise (ficha do cliente)', () => {
+  const { formatarIdade, calcularDuracaoAnalise, formatarAnosEMeses } = require('../validacao');
+  const hoje = new Date(2026, 11, 1); // 01/12/2026
+
+  test('idade em anos completos, virando no aniversário', () => {
+    expect(formatarIdade('1980-12-01', hoje)).toBe('46 anos');
+    expect(formatarIdade('1980-12-02', hoje)).toBe('45 anos');
+    expect(formatarIdade('2025-06-10', hoje)).toBe('1 ano');
+    expect(formatarIdade(null, hoje)).toBeNull();
+  });
+
+  test('análise parada: do início até a paralisação', () => {
+    const r = calcularDuracaoAnalise({
+      dataInicio: '2016-11-22', dataParalizacao: '2020-01-27',
+      historico: [{ data_inicio: '2020-01-27', data_fim: null }], hoje,
+    });
+    expect(formatarAnosEMeses(r)).toBe('3 anos e 2 meses');
+    expect(r.descontouParalisacoes).toBe(false);
+  });
+
+  test('análise em curso: do início até hoje', () => {
+    const r = calcularDuracaoAnalise({ dataInicio: '2016-11-22', hoje });
+    expect(formatarAnosEMeses(r)).toBe('10 anos');
+  });
+
+  test('paralisações com retorno não contam', () => {
+    // Parou de 01/03/2020 a 01/03/2021 (365 dias) e voltou.
+    const r = calcularDuracaoAnalise({
+      dataInicio: '2018-12-01',
+      historico: [{ data_inicio: '2020-03-01', data_fim: '2021-03-01' }],
+      hoje,
+    });
+    expect(formatarAnosEMeses(r)).toBe('7 anos');
+    expect(r.descontouParalisacoes).toBe(true);
+  });
+
+  test('sem data de início não mostra duração', () => {
+    expect(calcularDuracaoAnalise({ dataInicio: null, hoje })).toBeNull();
+  });
+});

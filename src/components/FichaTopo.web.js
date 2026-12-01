@@ -5,7 +5,7 @@
 // cartão vazio quando falta CPF/endereço. No computador:
 //
 //   • cabeçalho com avatar, nome, contato e a situação escrita
-//     ("Em análise há 3 anos" / "Análise parada desde…");
+//     ("Em análise" / "Análise parada desde…") e a idade;
 //   • ações com nome: Editar ficha, Novo registro, Férias, Paralisação;
 //   • dados em dois quadros lado a lado (Acompanhamento e Cadastro),
 //     só com o que está preenchido, e "Informações importantes" inteiro;
@@ -42,7 +42,7 @@ function Quadro({ titulo, children, vazio }) {
 }
 
 export default function FichaTopo({
-  paciente, modalidade, horario, preco, idade, tempoAnalise, tempoParado,
+  paciente, modalidade, horario, preco, idade, duracao, descontouParalisacoes,
   comArquivo, qtdRegistros, alternandoParalisacao, historicoParalisacoes = [],
   onEditar, onNovoRegistro, onFerias, onParalisacao, onEditarPeriodo,
 }) {
@@ -60,10 +60,11 @@ export default function FichaTopo({
           <Text style={s.nome}>{paciente.nome || 'Cliente'}</Text>
           {contato ? <Text style={s.contato} selectable>{contato}</Text> : null}
           <View style={s.pilulas}>
+            {idade ? <Pilula texto={idade} /> : null}
             {parado ? (
-              <Pilula texto={`Análise parada desde ${br(paciente.data_paralizacao)}${tempoParado ? ` · ${tempoParado}` : ''}`} cor={semantica.erro.tinta} fundo={semantica.erro.veu} />
-            ) : tempoAnalise ? (
-              <Pilula texto={`Em análise há ${tempoAnalise}`} cor={salvia.funda} fundo={salvia.veu} />
+              <Pilula texto={`Análise parada desde ${br(paciente.data_paralizacao)}`} cor={semantica.erro.tinta} fundo={semantica.erro.veu} />
+            ) : paciente.data_inicio ? (
+              <Pilula texto="Em análise" cor={salvia.funda} fundo={salvia.veu} />
             ) : null}
             {modalidade ? <Pilula texto={modalidade} /> : null}
             {comArquivo ? <Pilula texto={`${qtdRegistros} ${qtdRegistros === 1 ? 'registro' : 'registros'}`} /> : null}
@@ -90,7 +91,13 @@ export default function FichaTopo({
           <Dado icone="desktop-outline" rotulo="Modalidade" valor={modalidade} />
           <Dado icone="cash-outline" rotulo="Preço da sessão" valor={preco} />
           <Dado icone="card-outline" rotulo="Dia de pagamento" valor={descricaoDiaPagamento(paciente)} />
-          <Dado icone="calendar-outline" rotulo="Início da análise" valor={paciente.data_inicio ? `${br(paciente.data_inicio)}${tempoAnalise ? ` · há ${tempoAnalise}` : ''}` : null} />
+          <Dado icone="calendar-outline" rotulo="Início da análise" valor={br(paciente.data_inicio)} />
+          <Dado icone="pause-circle-outline" rotulo="Paralisação" valor={parado ? br(paciente.data_paralizacao) : null} />
+          <Dado
+            icone="hourglass-outline"
+            rotulo={descontouParalisacoes ? 'Duração da análise (sem contar as paralisações)' : 'Duração da análise'}
+            valor={duracao}
+          />
           <Dado icone="hand-left-outline" rotulo="Indicação" valor={paciente.como_chegou} />
         </Quadro>
         <Quadro titulo="Cadastro" vazio="Sem dados de cadastro. Use Editar ficha.">

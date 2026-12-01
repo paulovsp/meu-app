@@ -10,6 +10,7 @@
 // Fire-and-forget: falhas de um paciente nunca travam os demais nem
 // aparecem em Alert — só no console, já que isso roda em segundo plano.
 import { supabase } from './supabase';
+import { EH_COFRE } from '../cofre/ehCofre';
 import {
   emitirParaPaciente, composePeriodoMensal, composePeriodoSemana, composePeriodoSessao,
   MESES_LABEL,
@@ -64,6 +65,8 @@ async function pagamentoMensalRecebido(patientId, ano, mesIndex) {
  * pro console, pra não travar quem chamou (ex: DetalheCompromissoScreen
  * navegando de volta pra Agenda). */
 export async function dispararFiscalPorSessao(patientId, dataSessaoISO, valor) {
+  // Dr.Sig Cofre: nada é enviado por e-mail (o recibo é baixado à mão).
+  if (EH_COFRE) return;
   try {
     const config = await getConfiguracaoFiscal(patientId);
     if (config?.fiscal_frequencia_automatica !== 'sessao') return;
@@ -113,6 +116,7 @@ async function processarSemanal(paciente, profissional, ano, mesIndex, diaHoje) 
  * Idempotente: cada paciente só é processado uma vez por mês por
  * cadência (controlado por fiscal_ultimo_envio_mensal/_semanal). */
 export async function processarEnviosFiscaisAutomaticos() {
+  if (EH_COFRE) return; // Dr.Sig Cofre: sem envios automáticos pela internet.
   const hoje = new Date();
   const ano = hoje.getFullYear();
   const mesIndex = hoje.getMonth();

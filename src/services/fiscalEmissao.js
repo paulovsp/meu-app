@@ -4,6 +4,8 @@
 // `enviar-recibo`. Nota: não gera PDF nenhum — manda só um resumo dos
 // dados pro contador, que emite a nota fiscal de verdade por fora do app.
 import { htmlParaPdfBase64 } from './pdf';
+import { EH_COFRE } from '../cofre/ehCofre';
+import { salvarNoComputador } from '../cofre/arquivos';
 import { supabase } from './supabase';
 import { formatarMoeda } from './database';
 import { montarMensagemReciboPaciente, montarMensagemReciboContador, montarMensagemNotaContador } from './mensagens';
@@ -105,6 +107,7 @@ function extrairErroInvoke(error) {
  * contador, dois envios independentes). Lança erro se nada puder ser
  * enviado ou se a Edge Function falhar. */
 export async function emitirRecibo({ profissional, paciente, valor, periodo }) {
+  if (EH_COFRE) return salvarReciboNoCofre({ profissional, paciente, valor, periodo });
   if (!paciente.email && !profissional?.contador_email) {
     throw new Error('Este analisante não tem e-mail cadastrado, e você não tem e-mail do contador cadastrado em Meu Perfil — não há para quem enviar.');
   }
@@ -135,6 +138,7 @@ export async function emitirRecibo({ profissional, paciente, valor, periodo }) {
 /** Não gera PDF — manda só o resumo dos dados pro contador emitir a nota
  * fiscal de verdade e enviá-la ao analisante por fora do app. */
 export async function emitirNota({ profissional, paciente, valor, periodo }) {
+  if (EH_COFRE) return textoDaNotaNoCofre({ profissional, paciente, valor, periodo });
   if (!profissional?.contador_email) {
     throw new Error('Você não tem e-mail do contador cadastrado em Meu Perfil — não há para quem enviar a nota.');
   }
@@ -156,6 +160,27 @@ export async function emitirNota({ profissional, paciente, valor, periodo }) {
   if (error) throw new Error(await extrairErroInvoke(error));
   if (data?.error) throw new Error(data.error);
   return data;
+}
+
+// ─── Dr.Sig Cofre: nada vai por e-mail ──────────────────────────────────
+// O recibo é gravado em PDF onde a pessoa escolher, e o texto para o
+// contador vai para a área de transferência. Quem envia é a própria pessoa.
+async function salvarReciboNoCofre({ profissional, paciente, valor, periodo }) {
+  const html = gerarHtmlRecibo({ profissional, paciente, valor, periodo });
+  const pdfBase64 = await htmlParaPdfBase64(html);
+  const nome = `Recibo ${paciente.nome} - ${periodo}.pdf`.replace(/[\\/:*?"<>|]/g, '-');
+  const caminho = await salvarNoComputador(nome, pdfBase64, { base64: true, filtro: 'PDF', extensoes: ['pdf'] });
+  return { cofre: true, tipo: 'recibo', salvoEm: caminho };
+}
+
+async function textoDaNotaNoCofre({ profissional, paciente, valor, periodo }) {
+  const cpfTexto = paciente.cpf ? ` (CPF ${paciente.cpf})` : '';
+  const texto = montarMensagemNotaContador(profissional, {
+    nome: paciente.nome, periodo, valor: formatarMoeda(valor), cpfTexto,
+  });
+  const Clipboard = await import('expo-clipboard');
+  await Clipboard.setStringAsync(texto);
+  return { cofre: true, tipo: 'nota', texto };
 }
 
 export async function emitirParaPaciente(tipo, params) {

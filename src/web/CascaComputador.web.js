@@ -25,6 +25,9 @@ import { papel, tinta, salvia } from '../theme';
 import { LARGURA_MAXIMA_WEB, LARGURA_MENU_WEB, estilosSemEscala } from './larguraMaxima';
 import { podeInstalar, aoMudarConvite, instalar } from './instalarNoComputador';
 import { voltarRegistrado, tituloRegistrado, aoMudarRegistro } from './voltarDaTela';
+// Dr.Sig Cofre (fora dele, EH_COFRE é false e useCofre devolve null).
+import { EH_COFRE } from '../cofre/ehCofre';
+import useCofre from '../cofre/useCofre';
 
 const TOPO = [
   { id: 'inicio', icon: 'home-outline', label: 'Início', screen: 'Home' },
@@ -47,7 +50,7 @@ const SECAO_DA_TELA = {
   Fiscal: 'Fiscal', ConfiguracaoFiscalAutomatica: 'Fiscal',
   UserProfile: 'UserProfile', Assinatura: 'UserProfile', MensagensPersonalizadas: 'UserProfile',
   Cursos: 'UserProfile', FormularioCurso: 'UserProfile', AppsConectados: 'UserProfile',
-  IntegracaoWhatsapp: 'UserProfile', SessoesStatus: 'Home',
+  IntegracaoWhatsapp: 'UserProfile', SessoesStatus: 'Home', Cofre: 'Cofre',
 };
 
 // Nome de cada tela na trilha de cima (quando a tela não diz o próprio).
@@ -62,7 +65,7 @@ const NOME_DA_TELA = {
   ConfiguracaoFiscalAutomatica: 'Envio automático', UserProfile: 'Meu perfil',
   Assinatura: 'Assinatura', MensagensPersonalizadas: 'Mensagens personalizadas',
   Cursos: 'Meus cursos', FormularioCurso: 'Curso', AppsConectados: 'Apps conectados',
-  IntegracaoWhatsapp: 'WhatsApp', SessoesStatus: 'Sessões sem relato',
+  IntegracaoWhatsapp: 'WhatsApp', SessoesStatus: 'Sessões sem relato', Cofre: 'Cofre',
 };
 
 // Grupo do menu a que a tela pertence, escrito antes dela na trilha.
@@ -158,7 +161,7 @@ function BarraDeCima() {
 // Telas que já têm desenho próprio para o computador e usam a largura toda.
 const TELAS_LARGAS = new Set([
   'Home', 'Patients', 'Agenda', 'Financeiro', 'Cobranca', 'Pagamentos', 'Fiscal',
-  'AddRecord', 'Relatorios', 'RelatoriosGerais', 'Busca', 'Afazeres', 'UserProfile',
+  'AddRecord', 'Relatorios', 'RelatoriosGerais', 'Busca', 'Afazeres', 'UserProfile', 'Cofre',
 ]);
 
 function rotaAtual() {
@@ -205,9 +208,10 @@ export default function CascaComputador({ children }) {
   const [rota, setRota] = useState(null);
   const [secaoPilha, setSecaoPilha] = useState(null);
   const [perfil, setPerfil] = useState(null);
-  const [instalavel, setInstalavel] = useState(podeInstalar());
+  const [instalavel, setInstalavel] = useState(podeInstalar() && !EH_COFRE);
+  const cofre = useCofre(sairLocalmente);
 
-  useEffect(() => aoMudarConvite(() => setInstalavel(podeInstalar())), []);
+  useEffect(() => aoMudarConvite(() => setInstalavel(podeInstalar() && !EH_COFRE)), []);
 
   useEffect(() => {
     const atualizar = () => { setRota(rotaAtual()); setSecaoPilha(secaoDaPilha()); };
@@ -255,6 +259,13 @@ export default function CascaComputador({ children }) {
   }
 
   function sair() {
+    if (EH_COFRE) {
+      Alert.alert('Trancar o cofre', 'Tudo já está gravado. Para abrir de novo, será pedida a senha do cofre.', [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Trancar', onPress: () => sairLocalmente() },
+      ]);
+      return;
+    }
     Alert.alert('Sair', 'Tem certeza que deseja sair da sua conta?', [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Sair', style: 'destructive', onPress: () => sairLocalmente() },
@@ -265,7 +276,15 @@ export default function CascaComputador({ children }) {
     <View style={s.raiz}>
       <View style={s.menu} accessibilityRole="navigation" accessibilityLabel="Menu principal">
         <ScrollView contentContainerStyle={s.menuRolagem} showsVerticalScrollIndicator={false}>
-          <Text style={s.marca}>Dr.Sig</Text>
+          <View style={s.marcaLinha}>
+            <Text style={s.marca}>Dr.Sig</Text>
+            {EH_COFRE ? (
+              <View style={s.seloCofre}>
+                <Ionicons name="lock-closed" size={11} color="#FFFFFF" />
+                <Text style={s.seloCofreTxt}>Cofre</Text>
+              </View>
+            ) : null}
+          </View>
           {TOPO.map((item) => (
             <ItemMenu key={item.id} item={item} ativo={secao === item.screen} onPress={() => abrir(item)} />
           ))}
@@ -296,6 +315,25 @@ export default function CascaComputador({ children }) {
               <Text style={s.instalarTxt}>Instalar no computador</Text>
             </Pressable>
           ) : null}
+          {cofre ? (
+            <Pressable
+              onPress={() => abrir({ screen: 'Cofre' })}
+              accessibilityRole="link"
+              accessibilityLabel={cofre.precisaDeCopia ? 'Cofre: fazer cópia de segurança' : 'Cofre'}
+              style={({ hovered }) => [s.item, hovered && s.itemHover, secao === 'Cofre' && s.itemAtivo]}
+            >
+              <Ionicons
+                name={cofre.erroGravacao ? 'alert-circle' : 'lock-closed-outline'}
+                size={18}
+                color={cofre.erroGravacao ? '#975451' : (secao === 'Cofre' ? salvia.funda : tinta.t700)}
+              />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[s.itemTexto, secao === 'Cofre' && s.itemTextoAtivo]} numberOfLines={1}>Cofre</Text>
+                {cofre.erroGravacao ? <Text style={s.avisoCofre} numberOfLines={1}>Gravação falhou</Text>
+                  : cofre.precisaDeCopia ? <Text style={s.avisoCofre} numberOfLines={1}>Fazer cópia de segurança</Text> : null}
+              </View>
+            </Pressable>
+          ) : null}
           <Pressable
             onPress={() => abrir({ screen: 'UserProfile' })}
             accessibilityRole="link"
@@ -317,8 +355,8 @@ export default function CascaComputador({ children }) {
             accessibilityRole="button"
             style={({ hovered }) => [s.sair, hovered && s.itemHover]}
           >
-            <Ionicons name="log-out-outline" size={16} color={tinta.t500} />
-            <Text style={s.sairTxt}>Sair</Text>
+            <Ionicons name={EH_COFRE ? 'lock-closed-outline' : 'log-out-outline'} size={16} color={tinta.t500} />
+            <Text style={s.sairTxt}>{EH_COFRE ? 'Trancar' : 'Sair'}</Text>
           </Pressable>
         </View>
       </View>
@@ -344,6 +382,13 @@ const s = estilosSemEscala({
     fontSize: 26, fontWeight: '600', fontStyle: 'italic', color: salvia.funda,
     letterSpacing: -0.5, paddingHorizontal: 12, paddingBottom: 18,
   },
+  marcaLinha: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  seloCofre: {
+    flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: salvia.funda,
+    borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 18,
+  },
+  seloCofreTxt: { fontSize: 11, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.5 },
+  avisoCofre: { fontSize: 11, color: '#7D6540', marginTop: 1 },
   grupo: {
     fontSize: 11, fontWeight: '600', letterSpacing: 1.5, color: tinta.t500,
     paddingHorizontal: 12, paddingTop: 18, paddingBottom: 6,

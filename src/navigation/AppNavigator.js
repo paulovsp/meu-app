@@ -57,6 +57,10 @@ import IntegracaoWhatsappScreen from '../screens/IntegracaoWhatsappScreen';
 import AppsConectadosScreen from '../screens/AppsConectadosScreen';
 import SessoesStatusScreen from '../screens/SessoesStatusScreen';
 
+// Dr.Sig Cofre (só existe nessa montagem; ver src/cofre/ehCofre.js)
+import CofreScreen from '../screens/CofreScreen';
+import { EH_COFRE } from '../cofre/ehCofre';
+
 const Stack = createNativeStackNavigator();
 
 // Header nativo desligado pra tudo — sob o edge-to-edge do Android no
@@ -240,6 +244,7 @@ function AppStackNavigator() {
       <Stack.Screen name="SessoesStatus" component={SessoesStatusScreen} />
       <Stack.Screen name="AppsConectados" component={AppsConectadosScreen} />
       <Stack.Screen name="IntegracaoWhatsapp" component={IntegracaoWhatsappScreen} />
+      {EH_COFRE ? <Stack.Screen name="Cofre" component={CofreScreen} /> : null}
     </Stack.Navigator>
   );
 }

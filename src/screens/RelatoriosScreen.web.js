@@ -24,6 +24,7 @@ import {
 import { mensagemDeErro } from '../services/erros';
 import { formatarSaldoBRL } from '../services/creditosIA';
 import { getSituacaoIA, avisoDeSaldoNegativo, avisoDeBloqueioIA } from '../services/usoDeIA';
+import { EH_COFRE } from '../cofre/ehCofre';
 import { getVersaoDaConta, temArquivo, VERSAO_COMPLETA } from '../services/versao';
 import { papel, tinta, salvia, semantica } from '../theme';
 import { Botao, Pilula, Carregando, Vazio, estilosUi as u } from '../web/ui';
@@ -60,7 +61,7 @@ export default function RelatoriosScreen() {
   const [versao, setVersao] = useState(VERSAO_COMPLETA);
 
   useEffect(() => { getVersaoDaConta().then(setVersao).catch(() => {}); }, []);
-  const tipos = temArquivo(versao) ? TIPOS_RELATORIO : TIPOS_RELATORIO.filter((t) => TIPOS_ADMINISTRATIVOS.includes(t.valor));
+  const tipos = temArquivo(versao) && !EH_COFRE ? TIPOS_RELATORIO : TIPOS_RELATORIO.filter((t) => TIPOS_ADMINISTRATIVOS.includes(t.valor));
 
   useFocusEffect(useCallback(() => {
     listarPacientes().then(setPacientes).catch((e) => { setPacientes([]); Alert.alert('Erro', mensagemDeErro(e)); });

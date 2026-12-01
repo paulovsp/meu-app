@@ -14,6 +14,7 @@ import { View, Text, ScrollView, Pressable, Alert } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { getRecebimentosDoMes, salvarConfiguracaoFiscal, formatarMoeda, valorEntradaDoMes } from '../services/database';
+import { EH_COFRE } from '../cofre/ehCofre';
 import { emitirParaPaciente, composePeriodoMensal, MESES_LABEL } from '../services/fiscalEmissao';
 import { supabase } from '../services/supabase';
 import { useAuth } from '../contexts/AuthContext';
@@ -74,7 +75,11 @@ export default function FiscalScreen() {
       const data = await emitirParaPaciente(item.tipo_emissao_fiscal, {
         profissional: user, paciente: item, valor: item.valorPrevisto, periodo,
       });
-      if (item.tipo_emissao_fiscal === 'nota') {
+      if (data?.cofre) {
+        // Dr.Sig Cofre: o recibo foi salvo em PDF / o texto da nota copiado.
+        if (data.tipo === 'nota') Alert.alert('Texto copiado', 'O resumo para o contador emitir a nota foi copiado. Cole (Ctrl+V) no seu e-mail ou WhatsApp e envie ao contador.');
+        else if (data.salvoEm) Alert.alert('Recibo salvo', `O recibo em PDF foi salvo em:\n${data.salvoEm}\n\nEnvie a ${item.nome} pelo seu e-mail ou WhatsApp.`);
+      } else if (item.tipo_emissao_fiscal === 'nota') {
         Alert.alert('Nota solicitada', `Resumo enviado para ${user.contador_email}, que vai emitir a nota fiscal e enviá-la a ${item.nome}.`);
       } else {
         const destinos = [data?.destinos?.paciente, data?.destinos?.contador].filter(Boolean);
@@ -105,12 +110,12 @@ export default function FiscalScreen() {
 
         <View style={u.numeros}>
           <Numero icone="checkmark-done-outline" rotulo="Prontos para emitir" valor={recebimentos ? String(prontos) : '…'} detalhe="Pagamento do mês já recebido" cor={salvia.funda} />
-          <Numero icone="document-outline" rotulo="Recibo" valor={recebimentos ? String(recibos) : '…'} detalhe="Vai direto ao cliente" />
+          <Numero icone="document-outline" rotulo="Recibo" valor={recebimentos ? String(recibos) : '…'} detalhe={EH_COFRE ? 'PDF salvo no computador' : 'Vai direto ao cliente'} />
           <Numero icone="business-outline" rotulo="Nota fiscal" valor={recebimentos ? String(notas) : '…'} detalhe="O contador emite" />
-          <Numero icone="repeat-outline" rotulo="Envio automático" valor={recebimentos ? String(automaticos) : '…'} detalhe="Clientes com envio ligado" />
+          {EH_COFRE ? null : <Numero icone="repeat-outline" rotulo="Envio automático" valor={recebimentos ? String(automaticos) : '…'} detalhe="Clientes com envio ligado" />}
         </View>
 
-        {semContador ? (
+        {semContador && !EH_COFRE ? (
           <View style={s.aviso}>
             <Ionicons name="alert-circle-outline" size={18} color={semantica.atencao.tinta} />
             <Text style={s.avisoTxt}>Há clientes com nota fiscal, mas o e-mail do contador não está cadastrado. Sem ele a nota não tem para onde ir.</Text>
@@ -125,7 +130,7 @@ export default function FiscalScreen() {
             <>
               <CabecaTabela colunas={[
                 { texto: 'Cliente', flex: 3 }, { texto: 'Situação do mês', largura: 150 },
-                { texto: 'Emitir como', largura: 160 }, { texto: 'Envio automático', largura: 214 }, { texto: '', largura: 110 },
+                { texto: 'Emitir como', largura: 160 }, ...(EH_COFRE ? [] : [{ texto: 'Envio automático', largura: 214 }]), { texto: '', largura: 110 },
               ]} />
               {lista.map((r) => {
                 const freq = r.fiscal_frequencia_automatica;
@@ -145,6 +150,7 @@ export default function FiscalScreen() {
                     <View style={{ width: 160 }}>
                       <Segmentos opcoes={TIPOS} valor={r.tipo_emissao_fiscal || 'recibo'} onChange={(t) => mudarTipo(r, t)} />
                     </View>
+                    {EH_COFRE ? null : (
                     <Pressable
                       onPress={() => navigation.navigate('ConfiguracaoFiscalAutomatica', { patientId: r.patient_id, patientNome: r.nome })}
                       accessibilityRole="button"
@@ -157,12 +163,13 @@ export default function FiscalScreen() {
                       </Text>
                       <Ionicons name="chevron-forward" size={13} color={tinta.t400} />
                     </Pressable>
+                    )}
                     <View style={{ width: 110, alignItems: 'flex-end' }}>
                       <Botao
                         pequeno
                         principal={r.recebido}
-                        icone="send-outline"
-                        texto="Emitir"
+                        icone={EH_COFRE ? 'download-outline' : 'send-outline'}
+                        texto={EH_COFRE ? (r.tipo_emissao_fiscal === 'nota' ? 'Copiar' : 'Salvar PDF') : 'Emitir'}
                         desabilitado={!r.recebido}
                         carregando={emitindo === r.patient_id}
                         onPress={() => emitir(r)}
@@ -178,16 +185,22 @@ export default function FiscalScreen() {
 
         <View style={u.colunas}>
           <Painel titulo="Recibo" style={{ flex: 1, minWidth: 280 }}>
-            <Text style={u.texto}>O Dr.Sig gera o recibo e manda por e-mail direto ao cliente, com cópia ao contador.</Text>
+            <Text style={u.texto}>{EH_COFRE
+              ? 'O Dr.Sig gera o recibo em PDF e você escolhe onde salvar. Depois é só enviar ao cliente pelo seu e-mail ou WhatsApp: nada sai daqui sozinho.'
+              : 'O Dr.Sig gera o recibo e manda por e-mail direto ao cliente, com cópia ao contador.'}</Text>
           </Painel>
           <Painel titulo="Nota fiscal" style={{ flex: 1, minWidth: 280 }}>
             <Text style={u.texto}>
-              Vai só um resumo ao contador{user?.contador_email ? ` (${user.contador_email})` : ''}, que emite a nota e a envia ao cliente.
+              {EH_COFRE
+                ? 'O resumo para o contador é copiado. Cole no seu e-mail ou WhatsApp e envie a ele, que emite a nota e a envia ao cliente.'
+                : `Vai só um resumo ao contador${user?.contador_email ? ` (${user.contador_email})` : ''}, que emite a nota e a envia ao cliente.`}
             </Text>
           </Painel>
+          {EH_COFRE ? null : (
           <Painel titulo="Envio automático" style={{ flex: 1, minWidth: 280 }}>
             <Text style={u.texto}>Com ele ligado, o recibo ou a nota sai sozinho na frequência escolhida (a cada sessão, por semana ou por mês), sem precisar vir aqui.</Text>
           </Painel>
+          )}
         </View>
       </ScrollView>
     </View>

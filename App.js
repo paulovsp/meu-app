@@ -14,6 +14,8 @@ import LimiteDeErro from './src/components/LimiteDeErro';
 import { AlertaWebHost, instalarAlertaWeb } from './src/web/AlertaWeb';
 import CascaComputador from './src/web/CascaComputador';
 import { instalarVoltarDoNavegador } from './src/web/voltarDoNavegador';
+// Dr.Sig Cofre: porteiro da internet e gravação ao fechar (vazio fora do Cofre).
+import './src/cofre/iniciar';
 
 // Só na versão de computador (no celular não faz nada).
 instalarAlertaWeb();

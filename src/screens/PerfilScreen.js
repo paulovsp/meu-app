@@ -35,6 +35,7 @@ import { temArquivo } from '../services/versao';
 import Constants from 'expo-constants';
 import { enviarFotoPerfil, enviarFotoCapa } from '../services/avatar';
 import { exportarDadosUsuario } from '../services/exportacaoDados';
+import { EH_COFRE } from '../cofre/ehCofre';
 import {
   formatarSaldoBRL, chamarRenovarCreditos, PLANOS_CREDITO_MENSAL_BRL, PLANO_LABEL,
 } from '../services/creditosIA';
@@ -1227,6 +1228,8 @@ export default function PerfilScreen({ navigation }) {
               </TouchableOpacity>
             </View>
 
+            {/* Dr.Sig Cofre: sem plano, indicações nem créditos de IA. */}
+            {!EH_COFRE && (<>
             {/* O PLANO vem antes dos créditos de propósito: é ele que
                 libera o app. Até aqui não aparecia em lugar nenhum — quem
                 estava sem plano só descobria ao ser barrado, e quem estava
@@ -1354,6 +1357,7 @@ export default function PerfilScreen({ navigation }) {
               </TouchableOpacity>
             </View>
             </>)}
+            </>)}
 
             <Text style={st.sectionTitle}>Contador</Text>
             <View style={st.infoRow}>
@@ -1374,6 +1378,9 @@ export default function PerfilScreen({ navigation }) {
               <Text style={st.trocarSenhaBtnText}>Meu currículo de cursos</Text>
             </TouchableOpacity>
 
+            {/* Dr.Sig Cofre: sem apps conectados, senha de conta nem
+                notificações (a senha é a do cofre, na tela Cofre). */}
+            {!EH_COFRE && (<>
             <Text style={st.sectionTitle}>Apps conectados</Text>
             <Text style={st.bioSub}>
               WhatsApp Business, para receber no app os comprovantes de
@@ -1504,6 +1511,8 @@ export default function PerfilScreen({ navigation }) {
               ))}
             </View>
 
+            </>)}
+
             <TouchableOpacity style={st.exportarBtn} onPress={exportarDados} disabled={exportando}>
               {exportando ? (
                 <ActivityIndicator color="#497363" />
@@ -1513,9 +1522,10 @@ export default function PerfilScreen({ navigation }) {
             </TouchableOpacity>
 
             <TouchableOpacity style={st.sairBtn} onPress={sair}>
-              <Text style={st.sairBtnText}>Sair da conta</Text>
+              <Text style={st.sairBtnText}>{EH_COFRE ? 'Trancar o cofre' : 'Sair da conta'}</Text>
             </TouchableOpacity>
 
+            {!EH_COFRE && (
             <TouchableOpacity style={st.excluirContaBtn} onPress={excluirContaHandler} disabled={excluindoConta}>
               {excluindoConta ? (
                 <ActivityIndicator color="#8C857B" />
@@ -1523,6 +1533,7 @@ export default function PerfilScreen({ navigation }) {
                 <Text style={st.excluirContaBtnText}>Excluir minha conta</Text>
               )}
             </TouchableOpacity>
+            )}
 
             {/* A versão, no rodapé, onde todo app a coloca. Não é enfeite:
                 é a primeira pergunta de qualquer suporte, e desde que o app

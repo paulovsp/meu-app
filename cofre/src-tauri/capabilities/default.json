@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "A janela do Cofre só pode ouvir os avisos do próprio programa (ex.: pedido de fechar). Ler e gravar o cofre são comandos do programa (src/main.rs), não do navegador.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

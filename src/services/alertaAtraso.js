@@ -8,6 +8,7 @@
 // tela inicial.
 import { getRecebimentosDoMes, getFeriasDoAnalistaHoje } from './database';
 import { hojeISO } from './validacao';
+import { EH_COFRE } from '../cofre/ehCofre';
 
 function diasNoMes(ano, mesIndex) {
   return new Date(ano, mesIndex + 1, 0).getDate();
@@ -40,6 +41,7 @@ export async function obterRecebimentosAtrasados() {
  * marca a data do envio pra não repetir no mesmo dia. Silencioso: falhas só
  * vão pro console, não interrompem o uso do app. */
 export async function verificarEEnviarAlertaAtraso() {
+  if (EH_COFRE) return; // Dr.Sig Cofre: sem avisos pela internet.
   // Férias do analista: nenhum push (pedido do Paulo, 26/11/2026).
   if (await getFeriasDoAnalistaHoje()) return;
   const atrasados = await obterRecebimentosAtrasados();

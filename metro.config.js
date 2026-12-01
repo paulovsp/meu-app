@@ -9,4 +9,16 @@ const config = getDefaultConfig(__dirname);
 // pelos campos main/browser tradicionais, que funcionam certinho aqui.
 config.resolver.unstable_enablePackageExports = false;
 
+// Dr.Sig Cofre (programa para Windows com tudo guardado no computador).
+// Com DRSIG_COFRE=1, um arquivo "nome.cofre.js" toma o lugar de "nome.js"
+// (e de "nome.web.js") — é assim que o Cofre troca só as poucas peças que
+// falam com a nuvem, sem mexer no código do app do celular nem no da versão
+// de computador. Sem a variável, nada muda. Ver cofre/README.md.
+if (process.env.DRSIG_COFRE === '1') {
+  config.resolver.sourceExts = [
+    ...config.resolver.sourceExts.map((ext) => `cofre.${ext}`),
+    ...config.resolver.sourceExts,
+  ];
+}
+
 module.exports = config;

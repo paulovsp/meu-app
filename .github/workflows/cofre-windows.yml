@@ -1,0 +1,104 @@
+name: Dr.Sig Cofre (instalador para Windows)
+
+# Monta o Dr.Sig Cofre: o programa para Windows que guarda tudo num arquivo
+# trancado com senha no próprio computador (pasta cofre/). É um produto À
+# PARTE: não publica nada no app do celular, na versão de computador
+# (app.drsig.com.br/computador), no banco nem nas funções. Só gera o
+# instalador e o coloca na página de versões (Release "cofre-teste").
+#
+# 1. telas (Linux): o código do app montado com DRSIG_COFRE=1 (cofre/montar.sh)
+# 2. programa (Windows): Tauri empacota as telas + o motor do banco
+#
+# Sem certificado de assinatura, o Windows mostra "O Windows protegeu o
+# computador" na primeira instalação (Mais informações > Executar assim mesmo).
+
+on:
+  push:
+    branches: [claude/project-thread-8qy654]
+    paths:
+      - 'cofre/**'
+      - 'src/**'
+      - 'App.js'
+      - 'index.js'
+      - 'metro.config.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/cofre-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cofre-windows
+  cancel-in-progress: true
+
+env:
+  # Só usados por "Trazer do Dr.Sig" (com autorização da pessoa). São os
+  # mesmos valores públicos da versão de computador.
+  EXPO_PUBLIC_SUPABASE_URL: https://iahtyvqjgukdgrftpyxm.supabase.co
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_GEYLOEfzFHU0zkdpJCNDVw_cVbO_rS6
+
+jobs:
+  telas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Montar as telas do Cofre
+        run: bash cofre/montar.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cofre-dist
+          path: cofre/dist
+          retention-days: 3
+
+  windows:
+    needs: telas
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: cofre
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cofre-dist
+          path: cofre/dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: cofre/src-tauri
+      - name: Ferramentas do Tauri
+        run: npm install --no-audit --no-fund
+      - name: Ícones (a partir do ícone do app)
+        run: npx tauri icon ../assets/icon.png
+      - name: Montar o instalador
+        run: npx tauri build
+      - name: Achar o instalador
+        id: achar
+        shell: bash
+        run: |
+          arquivo=$(ls src-tauri/target/release/bundle/nsis/*.exe | head -1)
+          ls -la src-tauri/target/release/bundle/nsis/
+          cp "$arquivo" ../Instalar-Dr.Sig-Cofre.exe
+      - name: Publicar na página de versões (para baixar)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: cofre-teste
+          name: Dr.Sig Cofre para Windows (teste)
+          prerelease: true
+          make_latest: false
+          files: Instalar-Dr.Sig-Cofre.exe
+          body: |
+            Dr.Sig Cofre (versão de teste): o consultório inteiro no computador, num arquivo trancado com senha.
+            Baixe **Instalar-Dr.Sig-Cofre.exe** e abra. Na primeira vez o Windows pode mostrar
+            "O Windows protegeu o computador": clique em **Mais informações** e depois em **Executar assim mesmo**.
+            É um programa separado: não mexe no Dr.Sig do celular nem no Dr.Sig para computador.

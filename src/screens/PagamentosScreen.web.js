@@ -19,7 +19,7 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   listarDespesas, adicionarDespesa, editarDespesa, removerDespesa,
   getResumoAssinaturaECreditosDoMes, CATEGORIAS_DESPESA, labelCategoria, somarSaidas,
-  getTotalSaidasDoMes,
+  getTotalSaidasDoMes, ehRecorrente, encerrarRecorrencia,
 } from '../services/despesas';
 import { formatarMoeda } from '../services/database';
 import { mensagemDeErro } from '../services/erros';
@@ -205,15 +205,26 @@ export default function PagamentosScreen() {
   }
 
   function remover(d) {
+    const apagar = async (acao) => {
+      try { await acao(); carregar(); } catch (e) { Alert.alert('Erro', mensagemDeErro(e)); }
+    };
+    // Despesa que se repete todo mês: apagar só a deste mês (os próximos
+    // continuam vindo) ou parar de vez, apagando esta e as seguintes.
+    if (ehRecorrente(d)) {
+      Alert.alert(
+        'Remover despesa recorrente',
+        `"${d.descricao}" se repete todo mês. Remover só a deste mês, ou parar de repetir a partir deste mês?`,
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Só deste mês', onPress: () => apagar(() => removerDespesa(d.id)) },
+          { text: 'Parar de repetir', style: 'destructive', onPress: () => apagar(() => encerrarRecorrencia(d)) },
+        ],
+      );
+      return;
+    }
     Alert.alert('Remover despesa', `Remover "${d.descricao}"?`, [
       { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Remover',
-        style: 'destructive',
-        onPress: async () => {
-          try { await removerDespesa(d.id); carregar(); } catch (e) { Alert.alert('Erro', mensagemDeErro(e)); }
-        },
-      },
+      { text: 'Remover', style: 'destructive', onPress: () => apagar(() => removerDespesa(d.id)) },
     ]);
   }
 

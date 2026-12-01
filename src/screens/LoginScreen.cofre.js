@@ -16,7 +16,7 @@ import { estilosSemEscala } from '../web/larguraMaxima';
 import {
   abrirCofre, criarCofre, cofresRecentes, esquecerCaminho, estaAberto, trancarCofre, ehArquivoDeCofre,
 } from '../cofre/cofre';
-import { escolherParaAbrir, escolherParaSalvar, dentroDoPrograma } from '../cofre/armazenamento';
+import { escolherParaAbrir, escolherParaSalvar, dentroDoPrograma, arquivoInicial } from '../cofre/armazenamento';
 import { baixarDaNuvem, nuvemDisponivel, enderecoDaNuvem } from '../cofre/trazerDaNuvem';
 import { autorizarUmaVez } from '../cofre/porteiro';
 
@@ -116,6 +116,11 @@ function Abrir({ irPara }) {
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
   const [abrindo, setAbrindo] = useState(false);
+
+  // Aberto com duplo clique num arquivo .drsig-cofre: já vem escolhido.
+  useEffect(() => {
+    arquivoInicial().then((c) => { if (c) setCaminho(c); });
+  }, []);
 
   async function escolher() {
     setErro('');

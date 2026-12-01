@@ -149,13 +149,16 @@ export async function gravarMeta(db, chave, valor) {
  * liberada — no Cofre não há cobrança pela internet.
  */
 export async function criarDona(db, { id, nome, email }) {
+  // O e-mail do perfil é o que aparece nos recibos: fica vazio se a pessoa
+  // não informou (o "usuário" interno precisa de um, mas não aparece).
+  const perfilEmail = email && email !== 'cofre@drsig.local' ? email : null;
   await gravarMeta(db, 'usuario_id', id);
   await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3::jsonb)`,
     [id, email, JSON.stringify({ nome })]);
   await db.query(`
     insert into public.profiles (id, nome, email, assinatura_status, assinatura_versao)
     values ($1, $2, $3, 'ativa', 'completa')
-    on conflict (id) do nothing`, [id, nome || '', email]);
+    on conflict (id) do nothing`, [id, nome || '', perfilEmail]);
 }
 
 /** Ajusta o perfil para o uso no Cofre (vale também para dados importados). */

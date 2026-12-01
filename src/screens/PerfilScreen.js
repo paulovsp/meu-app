@@ -341,7 +341,7 @@ export default function PerfilScreen({ navigation }) {
       getResumoIndicacoes().then(setIndicacoes).catch(() => {});
       diagnosticoDeNotificacoes().then(setNotifSistema).catch(() => {});
 
-      chamarRenovarCreditos()
+      if (!EH_COFRE) chamarRenovarCreditos()
         .then((resultado) => {
           if (resultado?.renovado) {
             setUser((atual) => (atual ? {
@@ -917,6 +917,12 @@ export default function PerfilScreen({ navigation }) {
             </Text>
             <Text style={st.statLabel}>Ganhos do mês</Text>
           </View>
+          {EH_COFRE ? (
+            <TouchableOpacity style={st.statCard} onPress={() => navigation.navigate('Cofre')}>
+              <Text style={st.statNumber}>Cofre</Text>
+              <Text style={st.statLabel}>Cópias de segurança e senha</Text>
+            </TouchableOpacity>
+          ) : (
           <TouchableOpacity
             style={[st.statCard, Number(user.creditos_ia) <= 0 && st.statCardAlerta]}
             onPress={pedirLinkDeRecarga}
@@ -927,6 +933,7 @@ export default function PerfilScreen({ navigation }) {
             </Text>
             <Text style={st.statLabel}>Créditos de IA</Text>
           </TouchableOpacity>
+          )}
         </View>
         <View style={st.statsRow}>
           <View style={st.statCard}>

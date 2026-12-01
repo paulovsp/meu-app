@@ -98,6 +98,14 @@ export function aoPedirParaFechar(funcao) {
   if (typeof window !== 'undefined') window.addEventListener('beforeunload', () => { funcao(); });
 }
 
+/** Cofre aberto com duplo clique no Windows (caminho), ou null. */
+export async function arquivoInicial() {
+  if (tauri()) {
+    try { return await invoke('arquivo_inicial'); } catch (_) { return null; }
+  }
+  return null;
+}
+
 export async function versaoDoPrograma() {
   if (tauri()) {
     try { return await invoke('versao_programa'); } catch (_) { return null; }

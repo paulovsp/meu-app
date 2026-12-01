@@ -95,7 +95,18 @@ export default function PagamentosScreen() {
     setModalVisivel(true);
   }
 
+  // Despesa prevista (mês que ainda não chegou): não existe ainda no
+  // banco, então não há o que editar nem apagar aqui.
+  function avisarPrevista(item) {
+    Alert.alert(
+      'Despesa prevista',
+      `"${item.descricao}" se repete todo mês e será lançada sozinha quando este mês chegar. `
+      + 'Para mudar o valor ou parar de repetir, edite a do mês atual.',
+    );
+  }
+
   function abrirEdicao(item) {
+    if (item.previsto) { avisarPrevista(item); return; }
     // Despesa criada a partir de um curso: quem manda nela é o curso (ao
     // salvar o curso, a despesa é reescrita com o custo/data dele). Editar
     // aqui seria desfeito na próxima edição do curso, então leva pro curso.
@@ -151,6 +162,7 @@ export default function PagamentosScreen() {
   }
 
   function handleRemover(item) {
+    if (item.previsto) { avisarPrevista(item); return; }
     const apagar = async (acao) => {
       try {
         await acao();
@@ -238,7 +250,7 @@ export default function PagamentosScreen() {
                   <Text style={s.despesaDescricao}>{d.descricao}</Text>
                   <Text style={s.despesaMeta}>
                     {labelCategoria(d.categoria)} · {d.data.split('-').reverse().join('/')}
-                    {d.recorrente ? ' · recorrente' : ''}
+                    {d.previsto ? ' · previsto' : d.recorrente ? ' · recorrente' : ''}
                   </Text>
                 </View>
                 <Text style={s.despesaValor}>{formatarMoeda(d.valor)}</Text>

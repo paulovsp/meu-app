@@ -161,7 +161,18 @@ export default function PagamentosScreen() {
     setForm({ id: null, inicial: { categoria: 'outros', descricao: '', valor: '', dataBR: dataISOParaBR(data), recorrente: false } });
   }
 
+  // Despesa prevista (mês que ainda não chegou): não existe ainda no
+  // banco, então não há o que editar nem apagar aqui.
+  function avisarPrevista(d) {
+    Alert.alert(
+      'Despesa prevista',
+      `"${d.descricao}" se repete todo mês e será lançada sozinha quando este mês chegar. `
+      + 'Para mudar o valor ou parar de repetir, edite a do mês atual.',
+    );
+  }
+
   function editar(d) {
+    if (d.previsto) { avisarPrevista(d); return; }
     if (d.curso_id) {
       Alert.alert(
         'Despesa de curso',
@@ -205,6 +216,7 @@ export default function PagamentosScreen() {
   }
 
   function remover(d) {
+    if (d.previsto) { avisarPrevista(d); return; }
     const apagar = async (acao) => {
       try { await acao(); carregar(); } catch (e) { Alert.alert('Erro', mensagemDeErro(e)); }
     };
@@ -248,7 +260,7 @@ export default function PagamentosScreen() {
         <SeletorMes ano={ano} mes={mes} carregando={carregando && despesas !== null} onMudar={(a, m) => { setAno(a); setMes(m); setForm(null); }} />
 
         <View style={u.numeros}>
-          <Numero icone="wallet-outline" rotulo={`Total de ${MESES[mes].toLowerCase()}`} valor={despesas ? formatarMoeda(total) : '…'} detalhe={`${lista.length} ${lista.length === 1 ? 'despesa lançada' : 'despesas lançadas'}`} />
+          <Numero icone="wallet-outline" rotulo={`Total de ${MESES[mes].toLowerCase()}`} valor={despesas ? formatarMoeda(total) : '…'} detalhe={lista.some((d) => d.previsto) ? 'Previsto: as recorrentes entram quando o mês chegar' : `${lista.length} ${lista.length === 1 ? 'despesa lançada' : 'despesas lançadas'}`} />
           <Numero
             icone="swap-vertical-outline"
             rotulo="Comparado ao mês anterior"
@@ -296,8 +308,8 @@ export default function PagamentosScreen() {
                         <Text style={[s.celula, { width: 70 }]}>{dia}/{m}</Text>
                         <View style={{ flex: 3, minWidth: 0 }}>
                           <Text style={u.nome} numberOfLines={1}>{d.descricao}</Text>
-                          {d.recorrente || d.curso_id ? (
-                            <Text style={u.detalhe}>{[d.recorrente && 'Recorrente, todo mês', d.curso_id && 'Vem de um curso'].filter(Boolean).join(' · ')}</Text>
+                          {d.recorrente || d.previsto || d.curso_id ? (
+                            <Text style={u.detalhe}>{[d.previsto ? 'Prevista: entra quando o mês chegar' : d.recorrente && 'Recorrente, todo mês', d.curso_id && 'Vem de um curso'].filter(Boolean).join(' · ')}</Text>
                           ) : null}
                         </View>
                         <View style={{ width: 140 }}>

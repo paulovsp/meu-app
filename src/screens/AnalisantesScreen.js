@@ -7,11 +7,11 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  listarPacientes, deletarPaciente, getModalidadesPorPaciente, contarDadosDoPaciente,
+  listarPacientes, deletarPaciente, contarDadosDoPaciente, getParalizacoesPorPaciente,
 } from '../services/database';
 import { mensagemDeErro } from '../services/erros';
 import { filtrarClientes, normalizarBusca } from '../services/filtroClientes';
-import { calcularAnosEMeses, formatarAnosEMeses } from '../services/validacao';
+import { formatarIdade, calcularDuracaoAnalise, formatarAnosEMeses } from '../services/validacao';
 import MenuLateral from '../components/MenuLateral';
 import CabecalhoTela from '../components/CabecalhoTela';
 import { CLINICA_BUTTONS, ADMIN_BUTTONS } from '../constants/menuBotoes';
@@ -21,12 +21,23 @@ import DetalheAnalisanteScreen from './DetalheAnalisanteScreen';
 // lado (a mesma ficha que no celular abre numa tela à parte).
 const COMPUTADOR = Platform.OS === 'web';
 
+// Selo da situação: em andamento em verde, interrompida em amarelo.
+function Situacao({ r, pequena }) {
+  return (
+    <View style={[styles.situacao, r.interrompida ? styles.situacaoParada : styles.situacaoAtiva, pequena && styles.situacaoPequena]}>
+      <Text style={[styles.situacaoTxt, r.interrompida ? styles.situacaoTxtParada : styles.situacaoTxtAtiva, pequena && styles.situacaoTxtPequena]}>
+        {r.situacao}
+      </Text>
+    </View>
+  );
+}
+
 export default function AnalisantesScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const insets = useSafeAreaInsets();
   const [pacientes, setPacientes] = useState([]);
-  const [modalidades, setModalidades] = useState({});
+  const [paralisacoes, setParalisacoes] = useState({});
   const [removendoId, setRemovendoId] = useState(null);
   const [carregando, setCarregando] = useState(true);
   // Permite abrir direto na aba certa (ex: vindo do card "Supervisionandos" do Perfil).
@@ -64,12 +75,14 @@ export default function AnalisantesScreen() {
 
   async function carregar() {
     try {
-      const [lista, modalidadesLista] = await Promise.all([
+      const [lista, paralisacoesLista] = await Promise.all([
         listarPacientes(),
-        getModalidadesPorPaciente(),
+        // Sem o histórico a duração ainda sai (até a paralisação ou hoje);
+        // só não desconta as paralisações que tiveram retorno.
+        getParalizacoesPorPaciente().catch(() => ({})),
       ]);
       setPacientes(lista);
-      setModalidades(modalidadesLista);
+      setParalisacoes(paralisacoesLista);
     } catch (e) {
       Alert.alert('Erro ao carregar', mensagemDeErro(e));
     } finally {
@@ -175,25 +188,32 @@ export default function AnalisantesScreen() {
     return item.nome || '—';
   }
 
-  function getModalidadeLabel(modalidade) {
-    switch (modalidade) {
-      case 'online':     return 'Online';
-      case 'presencial': return 'Presencial';
-      case 'hibrido':    return 'Híbrido';
-      default:           return null;
-    }
+  // O que o cartão de cada cliente mostra: idade, duração da análise (ou da
+  // supervisão, na aba Supervisionandos) e a situação — em andamento em
+  // verde, interrompida em amarelo.
+  function resumoDoCliente(item) {
+    const duracao = calcularDuracaoAnalise({
+      dataInicio: item.data_inicio,
+      dataParalizacao: item.data_paralizacao,
+      historico: paralisacoes[item.id] || [],
+    });
+    const supervisao = aba === 'supervisionandos';
+    return {
+      idade: formatarIdade(item.nascimento),
+      duracao: formatarAnosEMeses(duracao),
+      rotuloDuracao: supervisao ? 'Supervisão' : 'Análise',
+      interrompida: !!item.data_paralizacao,
+      situacao: item.data_paralizacao ? 'Interrompida' : (supervisao ? 'Em supervisão' : 'Em análise'),
+    };
   }
 
   // Computador: uma linha por cliente (avatar, nome, um resumo), com a
   // escolhida marcada; editar e apagar aparecem ao passar o mouse.
   function renderItemComputador({ item }) {
-    const idade = calcularAnosEMeses(item.nascimento);
-    const t = calcularAnosEMeses(item.data_inicio);
-    const tempo = !t ? null : t.anos ? `${t.anos} ${t.anos === 1 ? 'ano' : 'anos'}` : `${t.meses} ${t.meses === 1 ? 'mês' : 'meses'}`;
+    const r = resumoDoCliente(item);
     const resumo = [
-      getModalidadeLabel(modalidades[item.id]),
-      idade ? `${idade.anos} ${idade.anos === 1 ? 'ano' : 'anos'}` : null,
-      item.data_paralizacao ? 'análise parada' : tempo ? `${tempo} de análise` : null,
+      r.idade ? `Idade: ${r.idade}` : null,
+      r.duracao ? `${r.rotuloDuracao}: ${r.duracao}` : null,
     ].filter(Boolean).join(' · ');
     const escolhido = selecionado?.id === item.id;
     return (
@@ -209,7 +229,10 @@ export default function AnalisantesScreen() {
               <Text style={styles.avatarPcTxt}>{getInicial(item)}</Text>
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={[styles.nomePc, escolhido && { color: '#3A5C4F' }]} numberOfLines={1}>{getNomeExibido(item)}</Text>
+              <View style={styles.nomeLinhaPc}>
+                <Text style={[styles.nomePc, escolhido && { color: '#3A5C4F' }]} numberOfLines={1}>{getNomeExibido(item)}</Text>
+                <Situacao r={r} pequena />
+              </View>
               {resumo ? <Text style={styles.resumoPc} numberOfLines={1}>{resumo}</Text> : null}
             </View>
             {hovered || escolhido || removendoId === item.id ? (
@@ -236,9 +259,7 @@ export default function AnalisantesScreen() {
   }
 
   function renderItem({ item }) {
-    const idadeTexto = formatarAnosEMeses(calcularAnosEMeses(item.nascimento));
-    const tempoAnaliseTexto = formatarAnosEMeses(calcularAnosEMeses(item.data_inicio));
-    const modalidadeLabel = getModalidadeLabel(modalidades[item.id]);
+    const r = resumoDoCliente(item);
 
     return (
       <View style={[styles.card, COMPUTADOR && styles.cardComputador, selecionado?.id === item.id && styles.cardEscolhido]}>
@@ -257,9 +278,9 @@ export default function AnalisantesScreen() {
               <Text style={styles.avatarText}>{getInicial(item)}</Text>
             </View>
             <View style={styles.cardInfo}>
-              {modalidadeLabel ? <Text style={styles.cardInfoLinha}>{modalidadeLabel}</Text> : null}
-              {idadeTexto ? <Text style={styles.cardInfoLinha}>{idadeTexto}</Text> : null}
-              {tempoAnaliseTexto ? <Text style={styles.cardInfoLinha}>{tempoAnaliseTexto}</Text> : null}
+              {r.idade ? <Text style={styles.cardInfoLinha}>Idade: {r.idade}</Text> : null}
+              {r.duracao ? <Text style={styles.cardInfoLinha}>{r.rotuloDuracao}: {r.duracao}</Text> : null}
+              <Situacao r={r} />
             </View>
           </View>
         </TouchableOpacity>
@@ -454,7 +475,8 @@ const styles = StyleSheet.create({
   avatarPc: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#497363', alignItems: 'center', justifyContent: 'center' },
   avatarPcParado: { backgroundColor: '#A9A299' },
   avatarPcTxt: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  nomePc: { fontSize: 15, fontWeight: '600', color: '#302C28' },
+  nomeLinhaPc: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nomePc: { flexShrink: 1, fontSize: 15, fontWeight: '600', color: '#302C28' },
   resumoPc: { fontSize: 12.5, color: '#756E66', marginTop: 1 },
   acoesPc: { flexDirection: 'row', gap: 2 },
   headerAcaoBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
@@ -486,6 +508,15 @@ const styles = StyleSheet.create({
   avatarText:   { color: '#fff', fontSize: 18, fontWeight: '500' },
   cardInfo:     { flex: 1, gap: 2 },
   cardInfoLinha: { fontSize: 13, color: '#756E66', lineHeight: 19 },
+  // Situação: em andamento em verde, interrompida em amarelo.
+  situacao: { alignSelf: 'flex-start', borderRadius: 10, paddingHorizontal: 9, paddingVertical: 2, marginTop: 4 },
+  situacaoPequena: { marginTop: 0, paddingHorizontal: 7, paddingVertical: 1 },
+  situacaoAtiva: { backgroundColor: '#E4EFE9' },
+  situacaoParada: { backgroundColor: '#FBF0CC' },
+  situacaoTxt: { fontSize: 12, fontWeight: '600', lineHeight: 17 },
+  situacaoTxtPequena: { fontSize: 11, lineHeight: 15 },
+  situacaoTxtAtiva: { color: '#3A6B52' },
+  situacaoTxtParada: { color: '#8A6A12' },
   cardActions:  { flexDirection: 'column', gap: 2, marginLeft: 6 },
   actionBtn:    { padding: 4 },
   actionBtnText: { fontSize: 15, lineHeight: 22 },

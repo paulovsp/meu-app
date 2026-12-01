@@ -1745,6 +1745,21 @@ export async function getHistoricoParalizacoes(patientId) {
   return data;
 }
 
+/** Todos os períodos de paralisação da conta, agrupados por cliente —
+ * usado na lista de Clientes para a duração da análise de cada um. */
+export async function getParalizacoesPorPaciente() {
+  const { supabase } = require('./supabase');
+  const { data, error } = await supabase
+    .from('patient_paralizacoes')
+    .select('patient_id, data_inicio, data_fim');
+  if (error) throw error;
+  const porPaciente = {};
+  for (const p of data || []) {
+    (porPaciente[p.patient_id] = porPaciente[p.patient_id] || []).push(p);
+  }
+  return porPaciente;
+}
+
 /** Marca a análise como parada hoje — cria o período em aberto e reflete
  * em `patients.data_paralizacao` (já usado em vários lugares do app como
  * "está parado desde"). */

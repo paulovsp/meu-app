@@ -74,25 +74,39 @@ function statusSessaoPorData(dataISO, hojeISO, paga) {
 }
 
 function CardTotal({ label, valor, cor, flex }) {
-  // Amarelo de verdade (não um dourado escuro) só fica legível com texto
-  // escuro em cima — os outros dois (verde/vermelho) continuam com texto
-  // branco normalmente.
-  const textoEscuro = cor === 'amarelo';
+  // O cartão do "Recebido" (Diário, Semanal e Mensal) é o número que o
+  // analista quer ler de relance: fundo de cor viva (verde, amarelo ou
+  // laranja, conforme a situação) e texto quase preto, sempre com contraste
+  // de 7:1 ou mais. O cartão do "Previsto" (sem cor) continua sálvia com
+  // texto branco.
+  const destaque = cor ? DESTAQUE[cor] || DESTAQUE.verde : null;
   return (
     <View
       style={[
         s.cardTotal,
         flex && { flex: 1 },
-        cor === 'vermelho' && s.cardTotalVermelho,
-        cor === 'amarelo' && s.cardTotalAmarelo,
-        cor === 'verde' && s.cardTotalVerde,
+        destaque && { backgroundColor: destaque.fundo },
       ]}
     >
-      <Text style={[s.cardTotalLabel, textoEscuro && s.cardTotalLabelEscuro]}>{label}</Text>
-      <Text style={[s.cardTotalValor, textoEscuro && s.cardTotalValorEscuro]}>{formatarMoeda(valor)}</Text>
+      <Text style={[s.cardTotalLabel, destaque && { color: destaque.texto, opacity: 0.85 }]}>{label}</Text>
+      <Text
+        style={[s.cardTotalValor, destaque && [s.cardTotalValorDestaque, { color: destaque.texto }]]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        {formatarMoeda(valor)}
+      </Text>
     </View>
   );
 }
+
+// Cores vivas do cartão "Recebido": tudo recebido (verde), falta receber
+// mas nada vencido (amarelo), algo em atraso (laranja).
+const DESTAQUE = {
+  verde: { fundo: '#2FD07A', texto: '#06301A' },
+  amarelo: { fundo: '#FFC21A', texto: '#2E1F00' },
+  vermelho: { fundo: '#FF7A3D', texto: '#2B0B00' },
+};
 
 const COR_VALOR = {
   verde: '#44745B',
@@ -479,9 +493,6 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  cardTotalVermelho: { backgroundColor: '#975451' },
-  cardTotalAmarelo: { backgroundColor: '#7D6540' },
-  cardTotalVerde: { backgroundColor: '#44745B' },
   cardTotalLabel: {
     fontSize: 13,
     color: 'rgba(255,255,255,0.75)',
@@ -492,8 +503,7 @@ const s = StyleSheet.create({
     marginRight: 12,
   },
   cardTotalValor: { fontSize: 26, color: '#fff', fontWeight: '600' },
-  cardTotalLabelEscuro: { color: 'rgba(58,42,0,0.75)' },
-  cardTotalValorEscuro: { color: '#6B5A3A' },
+  cardTotalValorDestaque: { fontSize: 28, fontWeight: '800', flexShrink: 1 },
 
   secao: {
     backgroundColor: '#FDFCFA',

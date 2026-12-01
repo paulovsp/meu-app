@@ -21,7 +21,7 @@ import { resumoDosHorarios } from '../services/horarios';
 import { getVersaoDaConta, temArquivo, VERSAO_COMPLETA } from '../services/versao';
 import { mensagemDeErro } from '../services/erros';
 import {
-  dataISOParaBR, dataBRParaISO, calcularAnosEMeses, formatarAnosEMeses, mascararDataBR, interpretarDataDigitada,
+  dataISOParaBR, dataBRParaISO, formatarIdade, calcularDuracaoAnalise, formatarAnosEMeses, mascararDataBR, interpretarDataDigitada,
 } from '../services/validacao';
 
 // ─── Helper: máscara DD/MM/AAAA enquanto digita (mesmo padrão usado no
@@ -381,9 +381,16 @@ export default function DetalheAnalisanteScreen({ pacienteEmbutido } = {}) {
   }
 
   // ─── Datas formatadas ──────────────────────────────────
-  const idadeText = formatarAnosEMeses(calcularAnosEMeses(paciente.nascimento));
-  const tempoAnaliseText = formatarAnosEMeses(calcularAnosEMeses(paciente.data_inicio));
-  const tempoParadoText = formatarAnosEMeses(calcularAnosEMeses(paciente.data_paralizacao));
+  // Idade sempre contada até hoje; a duração da análise vai do início até a
+  // paralisação em aberto (ou até hoje), sem contar as paralisações que já
+  // tiveram retorno (ver calcularDuracaoAnalise).
+  const idadeText = formatarIdade(paciente.nascimento);
+  const duracao = calcularDuracaoAnalise({
+    dataInicio: paciente.data_inicio,
+    dataParalizacao: paciente.data_paralizacao,
+    historico: historicoParalizacoes,
+  });
+  const duracaoText = formatarAnosEMeses(duracao);
 
   // ─── Lista unificada ─────────────────────────────────
   const todosItens = [
@@ -526,8 +533,8 @@ export default function DetalheAnalisanteScreen({ pacienteEmbutido } = {}) {
           horario={horarioAtual === undefined ? paciente.horario : horarioAtual}
           preco={getPrecoLabel(paciente, cotacaoCache)}
           idade={idadeText}
-          tempoAnalise={tempoAnaliseText}
-          tempoParado={tempoParadoText}
+          duracao={duracaoText}
+          descontouParalisacoes={!!duracao?.descontouParalisacoes}
           comArquivo={comArquivo}
           qtdRegistros={todosItens.length}
           alternandoParalisacao={alternandoParalizacao}
@@ -563,20 +570,24 @@ export default function DetalheAnalisanteScreen({ pacienteEmbutido } = {}) {
             ) : null}
             {paciente.nascimento ? (
               <Text style={styles.infoSub}>
-                {dataISOParaBR(paciente.nascimento) || paciente.nascimento}
+                Nascimento: {dataISOParaBR(paciente.nascimento) || paciente.nascimento}
                 {idadeText ? ` • ${idadeText}` : ''}
               </Text>
             ) : null}
             {paciente.data_inicio ? (
               <Text style={styles.infoSub}>
                 Início: {dataISOParaBR(paciente.data_inicio) || paciente.data_inicio}
-                {tempoAnaliseText ? ` • ${tempoAnaliseText}` : ''}
               </Text>
             ) : null}
             {paciente.data_paralizacao ? (
               <Text style={styles.infoSub}>
-                ⏸ Paralização: {dataISOParaBR(paciente.data_paralizacao) || paciente.data_paralizacao}
-                {tempoParadoText ? ` • ${tempoParadoText}` : ''}
+                ⏸ Paralisação: {dataISOParaBR(paciente.data_paralizacao) || paciente.data_paralizacao}
+              </Text>
+            ) : null}
+            {duracaoText ? (
+              <Text style={styles.infoDuracao}>
+                Duração da análise: {duracaoText}
+                {duracao?.descontouParalisacoes ? '\n(sem contar as paralisações)' : ''}
               </Text>
             ) : null}
           </View>
@@ -802,6 +813,7 @@ const styles = StyleSheet.create({
   infoTextos: { flex: 1 },
   infoNome: { fontSize: 18, fontWeight: '500', color: '#302C28', marginBottom: 4 },
   infoSub: { fontSize: 13, color: '#8C857B', marginTop: 2, lineHeight: 19 },
+  infoDuracao: { fontSize: 13, color: '#44745B', fontWeight: '600', marginTop: 6, lineHeight: 19 },
   infoCardEditHint: { opacity: 0.5, marginLeft: 8, lineHeight: 23 },
 
   divisoria: {

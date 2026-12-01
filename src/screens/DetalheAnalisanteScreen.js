@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { descricaoDiaPagamento } from '../services/competencia';
 import {
   View, Text, TouchableOpacity, StyleSheet,
   SectionList, Alert, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView,
@@ -630,7 +631,7 @@ export default function DetalheAnalisanteScreen({ pacienteEmbutido } = {}) {
           <InfoRow label="Preço da sessão" value={getPrecoLabel(paciente, cotacaoCache)} icon="cash-outline" />
           <InfoRow
             label="Dia de pagamento"
-            value={paciente.dia_pagamento ? `Todo dia ${paciente.dia_pagamento}` : null}
+            value={descricaoDiaPagamento(paciente)}
             icon="card-outline"
           />
           <InfoRow label="Indicação" value={paciente.como_chegou} icon="hand-left-outline" />

@@ -16,6 +16,7 @@ import { papel, tinta, salvia, semantica } from '../theme';
 import { Botao, Pilula } from '../web/ui';
 import { estilosSemEscala } from '../web/larguraMaxima';
 import { dataISOParaBR } from '../services/validacao';
+import { descricaoDiaPagamento } from '../services/competencia';
 
 function Dado({ icone, rotulo, valor }) {
   if (!valor) return null;
@@ -88,7 +89,7 @@ export default function FichaTopo({
           <Dado icone="time-outline" rotulo="Horário" valor={horario} />
           <Dado icone="desktop-outline" rotulo="Modalidade" valor={modalidade} />
           <Dado icone="cash-outline" rotulo="Preço da sessão" valor={preco} />
-          <Dado icone="card-outline" rotulo="Dia de pagamento" valor={paciente.dia_pagamento ? `Todo dia ${paciente.dia_pagamento}` : null} />
+          <Dado icone="card-outline" rotulo="Dia de pagamento" valor={descricaoDiaPagamento(paciente)} />
           <Dado icone="calendar-outline" rotulo="Início da análise" valor={paciente.data_inicio ? `${br(paciente.data_inicio)}${tempoAnalise ? ` · há ${tempoAnalise}` : ''}` : null} />
           <Dado icone="hand-left-outline" rotulo="Indicação" valor={paciente.como_chegou} />
         </Quadro>

@@ -87,6 +87,10 @@ function vencimento(item, ano, mes) {
     return item.competenciaMes != null ? `Sem sessão em ${MESES[item.competenciaMes].toLowerCase()}` : 'Sem valor no mês';
   }
   if (!item.dia_pagamento) return 'Sem dia definido';
+  // Paga no fim do mês das sessões e é contabilizado neste mês.
+  if (item.pagoNoFimDoMes && item.competenciaMes != null) {
+    return `Fim de ${MESES[item.competenciaMes].toLowerCase()}`;
+  }
   const dia = Math.min(item.dia_pagamento, diasNoMes(ano, mes));
   const dias = diasDesdeVencimento(ano, mes, item.dia_pagamento);
   if (item.recebido) return `Dia ${dia}`;

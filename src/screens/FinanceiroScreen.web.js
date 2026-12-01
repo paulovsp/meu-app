@@ -83,7 +83,9 @@ function detalheCliente(r) {
     return partes.join(' · ');
   }
   const comp = r.competenciaMes != null ? ` de ${MESES_CURTO[r.competenciaMes]}` : '';
-  const dia = r.dia_pagamento ? ` · vence dia ${r.dia_pagamento}` : '';
+  const dia = r.pagoNoFimDoMes && r.competenciaMes != null
+    ? ` · pago no fim de ${MESES_CURTO[r.competenciaMes]}`
+    : (r.dia_pagamento ? ` · vence dia ${r.dia_pagamento}` : '');
   return `${sessoes}${comp}${dia}`;
 }
 

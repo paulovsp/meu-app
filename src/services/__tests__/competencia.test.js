@@ -16,10 +16,14 @@ describe('mesDeCompetencia', () => {
     expect(mesDeCompetencia(2026, 9, 'quinto_dia_util')).toEqual({ ano: 2026, mes: 8 });
   });
 
-  // Quem recebe no último dia do mês está cobrando o mês que acaba ali.
-  it('último dia e última sessão cobram o próprio mês', () => {
-    expect(mesDeCompetencia(2026, 9, 'ultimo_dia')).toEqual({ ano: 2026, mes: 9 });
-    expect(mesDeCompetencia(2026, 9, 'ultima_sessao')).toEqual({ ano: 2026, mes: 9 });
+  // Quem paga no último dia (ou na última sessão) paga as sessões daquele
+  // mês, mas o valor é contabilizado no mês seguinte (regra do Paulo,
+  // 01/12/2026): as Cobranças de outubro mostram as sessões de setembro.
+  it('último dia e última sessão contam no mês seguinte ao das sessões', () => {
+    expect(mesDeCompetencia(2026, 9, 'ultimo_dia')).toEqual({ ano: 2026, mes: 8 });
+    expect(mesDeCompetencia(2026, 9, 'ultima_sessao')).toEqual({ ano: 2026, mes: 8 });
+    expect(mesDeCobranca(2026, 10, 'ultimo_dia')).toEqual({ ano: 2026, mes: 11 });
+    expect(mesDeCobranca(2026, 11, 'ultima_sessao')).toEqual({ ano: 2027, mes: 0 });
   });
 
   it('vira o ano corretamente em janeiro', () => {
@@ -101,7 +105,7 @@ describe('quais sessões entram na conta', () => {
 describe('rotuloCompetencia', () => {
   it('diz a que mês a cobrança se refere', () => {
     expect(rotuloCompetencia('dia_fixo')).toBe('mês anterior');
-    expect(rotuloCompetencia('ultimo_dia')).toBe('mês corrente');
+    expect(rotuloCompetencia('ultimo_dia')).toBe('mês anterior');
   });
 
   it('todos os modos oferecidos têm rótulo e regra', () => {
@@ -115,9 +119,8 @@ describe('rotuloCompetencia', () => {
 describe('modoParaDiaDigitado', () => {
   const { modoParaDiaDigitado } = require('../competencia');
 
-  // Quem digita 30 ou 31 está dizendo "no fim do mês" — e aí a cobrança é
-  // do mês vigente. Tratar como dia fixo faria a cobrança cair no mês
-  // errado, e sumir em fevereiro.
+  // Quem digita 30 ou 31 está dizendo "no fim do mês" — paga as sessões do
+  // próprio mês. Tratar como dia fixo faria a cobrança sumir em fevereiro.
   it('30 e 31 viram último dia do mês', () => {
     expect(modoParaDiaDigitado(30)).toBe('ultimo_dia');
     expect(modoParaDiaDigitado('31')).toBe('ultimo_dia');
@@ -129,8 +132,48 @@ describe('modoParaDiaDigitado', () => {
   });
 
   // E a consequência que importa: muda o mês cobrado.
-  it('a mudança de modo muda o mês de competência', () => {
+  // Dia 10 e dia 31 contam no mesmo mês (o seguinte ao das sessões); o
+  // 31 só aparece no dia 1, como pagamento já feito no fim do mês.
+  it('digitar 31 vira pagamento no fim do mês das sessões', () => {
+    const { pagaNoFimDoMes } = require('../competencia');
     expect(mesDeCompetencia(2026, 9, modoParaDiaDigitado(10))).toEqual({ ano: 2026, mes: 8 });
-    expect(mesDeCompetencia(2026, 9, modoParaDiaDigitado(31))).toEqual({ ano: 2026, mes: 9 });
+    expect(mesDeCompetencia(2026, 9, modoParaDiaDigitado(31))).toEqual({ ano: 2026, mes: 8 });
+    expect(pagaNoFimDoMes(modoParaDiaDigitado(31))).toBe(true);
+  });
+});
+
+describe('pagamento no fim do mês das sessões', () => {
+  const {
+    pagaNoFimDoMes, modoSemDiaFixo, diaNaCobranca, resumoDiaPagamento, descricaoDiaPagamento,
+  } = require('../competencia');
+
+  it('só último dia e última sessão pagam no fim do mês', () => {
+    expect(pagaNoFimDoMes('ultimo_dia')).toBe(true);
+    expect(pagaNoFimDoMes('ultima_sessao')).toBe(true);
+    expect(pagaNoFimDoMes('dia_fixo')).toBe(false);
+    expect(pagaNoFimDoMes('quinto_dia_util')).toBe(false);
+  });
+
+  // Esses modos não guardam número no dia de pagamento: sem isto, o
+  // analisante sumia de Cobranças e Entradas.
+  it('modos sem dia digitado continuam na cobrança', () => {
+    expect(modoSemDiaFixo('ultimo_dia')).toBe(true);
+    expect(modoSemDiaFixo('ultima_sessao')).toBe(true);
+    expect(modoSemDiaFixo('quinto_dia_util')).toBe(true);
+    expect(modoSemDiaFixo('dia_fixo')).toBe(false);
+  });
+
+  it('aparece no dia 1 do mês em que é contabilizado', () => {
+    expect(diaNaCobranca(2026, 11, { diaPagamentoModo: 'ultimo_dia' })).toBe(1);
+    expect(diaNaCobranca(2026, 11, { diaPagamentoModo: 'ultima_sessao', dataUltimaSessao: '2026-11-26' })).toBe(1);
+    expect(diaNaCobranca(2026, 11, { diaPagamentoModo: 'dia_fixo', diaPagamento: 10 })).toBe(10);
+  });
+
+  it('a ficha explica a regra e mostra o modo escolhido', () => {
+    expect(resumoDiaPagamento('ultimo_dia')).toMatch(/mês seguinte/);
+    expect(resumoDiaPagamento('dia_fixo')).toMatch(/mês anterior/);
+    expect(descricaoDiaPagamento({ dia_pagamento_modo: 'ultima_sessao' })).toBe('Dia da última sessão do mês');
+    expect(descricaoDiaPagamento({ dia_pagamento_modo: 'dia_fixo', dia_pagamento: 5 })).toBe('Todo dia 5');
+    expect(descricaoDiaPagamento({ dia_pagamento: null })).toBe(null);
   });
 });

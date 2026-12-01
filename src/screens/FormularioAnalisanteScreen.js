@@ -25,7 +25,7 @@ import {
 import TelefoneInput from '../components/TelefoneInput';
 import { useBloqueioAssinatura } from '../hooks/useBloqueioAssinatura';
 import {
-  MODOS_DIA_PAGAMENTO, DIAS_FIXOS_SUGERIDOS, rotuloCompetencia, modoParaDiaDigitado,
+  MODOS_DIA_PAGAMENTO, DIAS_FIXOS_SUGERIDOS, resumoDiaPagamento, modoParaDiaDigitado,
 } from '../services/competencia';
 import { mascararHorario, normalizarHorario, horarioValido, terminoPadrao } from '../services/horarios';
 import EnderecoPorCep from '../components/EnderecoPorCep';
@@ -91,9 +91,10 @@ export default function FormularioAnalisanteScreen() {
   const [diaPagamento, setDiaPagamento] = useState(
     pacienteExistente?.dia_pagamento ? String(pacienteExistente.dia_pagamento) : ''
   );
-  // O MODO define a que mês a cobrança se refere: dia fixo e quinto dia
-  // útil cobram o mês anterior (já fechado); último dia e dia da última
-  // sessão cobram o mês corrente, que acabou de terminar.
+  // O MODO define quando o analisante paga: dia fixo e quinto dia útil
+  // pagam o mês anterior (já fechado); último dia e dia da última sessão
+  // pagam o próprio mês, no fim dele — e são contabilizados em Cobranças e
+  // Entradas no mês seguinte.
   const [diaPagamentoModo, setDiaPagamentoModo] = useState(
     pacienteExistente?.dia_pagamento_modo || 'dia_fixo'
   );
@@ -975,10 +976,10 @@ export default function FormularioAnalisanteScreen() {
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Dia de pagamento</Text>
             <Text style={styles.hint}>
-              Quando o analisante costuma pagar. Isso decide a que mês a
-              cobrança se refere: quem paga no começo do mês está pagando as
-              sessões do mês anterior; quem paga no fim, as do mês que está
-              terminando.
+              Quando o analisante costuma pagar. Quem paga no começo do mês
+              está pagando as sessões do mês anterior; quem paga no fim, as do
+              mês que está terminando. Nos dois casos, o valor entra em
+              Cobranças e Entradas no mês seguinte ao das sessões.
             </Text>
 
             <View style={styles.diaPagamentoOpcoes}>
@@ -1027,7 +1028,7 @@ export default function FormularioAnalisanteScreen() {
             )}
 
             <Text style={styles.diaPagamentoResumo}>
-              Cobra as sessões do <Text style={styles.bold}>{rotuloCompetencia(diaPagamentoModo)}</Text>.
+              {resumoDiaPagamento(diaPagamentoModo)}
             </Text>
           </View>
         )}

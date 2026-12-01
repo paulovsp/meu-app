@@ -123,7 +123,9 @@ function subtituloEntrada(item) {
     return n + ' ' + palavra + ' · por sessão' + aFazer;
   }
   const competencia = item.competenciaMes != null ? ' de ' + MESES_CURTO[item.competenciaMes] : '';
-  const dia = item.dia_pagamento ? ' · recebe dia ' + item.dia_pagamento : '';
+  const dia = item.pagoNoFimDoMes && item.competenciaMes != null
+    ? ' · pago no fim de ' + MESES_CURTO[item.competenciaMes]
+    : (item.dia_pagamento ? ' · recebe dia ' + item.dia_pagamento : '');
   return n + ' ' + palavra + competencia + dia;
 }
 

@@ -1,5 +1,5 @@
 import {
-  mesDeCompetencia, diaDeVencimento, STATUS_PREVISTOS,
+  mesDeCompetencia, diaNaCobranca, pagaNoFimDoMes, modoSemDiaFixo, STATUS_PREVISTOS,
 } from './competencia';
 import { dataParaISO, hojeISO, diaSemanaDeISO } from './validacao';
 import { ehTipoGrupo } from './tiposEvento';
@@ -26,7 +26,7 @@ export async function listarPacientes() {
 export async function inserirPaciente({
   nome, nascimento, data_inicio, data_paralizacao, telefone, email, cpf,
   horario, preco_sessao, preco_moeda, modalidade, endereco,
-  contato_emergencia, como_chegou, info_relevantes, dia_pagamento, tipo_cobranca,
+  contato_emergencia, como_chegou, info_relevantes, dia_pagamento, dia_pagamento_modo, tipo_cobranca,
   valor_mensal_fixo, eh_analisante, eh_supervisionando,
   cep, logradouro, numero, complemento, bairro, cidade, uf,
 }) {
@@ -48,6 +48,10 @@ export async function inserirPaciente({
       cidade: cidade || null, uf: uf || null,
       contato_emergencia: contato_emergencia || null, como_chegou: como_chegou || null,
       info_relevantes: info_relevantes || null, dia_pagamento: dia_pagamento || null,
+      // Até 01/12/2026 este campo não era enviado: a ficha mostrava a
+      // escolha (último dia, última sessão, quinto dia útil), mas o banco
+      // ficava sempre em 'dia_fixo' e a opção "sumia" ao reabrir.
+      dia_pagamento_modo: dia_pagamento_modo || 'dia_fixo',
       tipo_cobranca: tipo_cobranca || 'mensal',
       valor_mensal_fixo: tipo_cobranca === 'mensal_fixo' ? (valor_mensal_fixo || null) : null,
       eh_analisante: eh_analisante !== false,
@@ -67,7 +71,7 @@ export async function inserirPaciente({
 export async function editarPaciente({
   id, nome, nascimento, data_inicio, telefone, email, cpf,
   horario, preco_sessao, preco_moeda, modalidade, endereco,
-  contato_emergencia, como_chegou, info_relevantes, dia_pagamento, tipo_cobranca,
+  contato_emergencia, como_chegou, info_relevantes, dia_pagamento, dia_pagamento_modo, tipo_cobranca,
   valor_mensal_fixo, eh_analisante, eh_supervisionando,
   cep, logradouro, numero, complemento, bairro, cidade, uf,
 }) {
@@ -87,6 +91,10 @@ export async function editarPaciente({
       cidade: cidade || null, uf: uf || null,
       contato_emergencia: contato_emergencia || null, como_chegou: como_chegou || null,
       info_relevantes: info_relevantes || null, dia_pagamento: dia_pagamento || null,
+      // Até 01/12/2026 este campo não era enviado: a ficha mostrava a
+      // escolha (último dia, última sessão, quinto dia útil), mas o banco
+      // ficava sempre em 'dia_fixo' e a opção "sumia" ao reabrir.
+      dia_pagamento_modo: dia_pagamento_modo || 'dia_fixo',
       tipo_cobranca: tipo_cobranca || 'mensal',
       valor_mensal_fixo: tipo_cobranca === 'mensal_fixo' ? (valor_mensal_fixo || null) : null,
       eh_analisante: eh_analisante !== false,
@@ -1959,7 +1967,7 @@ export async function getSlotsOcupados() {
   const { supabase } = require('./supabase');
   const { data, error } = await supabase
     .from('availability_slots')
-    .select('*, patients!inner(nome, preco_sessao, preco_moeda, dia_pagamento, data_paralizacao, tipo_cobranca)')
+    .select('*, patients!inner(nome, preco_sessao, preco_moeda, dia_pagamento, dia_pagamento_modo, data_paralizacao, tipo_cobranca)')
     .not('patient_id', 'is', null)
     .order('day_of_week', { ascending: true })
     .order('start_time', { ascending: true });
@@ -1975,6 +1983,7 @@ export async function getSlotsOcupados() {
       patient_preco: patients?.preco_sessao ?? null,
       patient_preco_moeda: patients?.preco_moeda ?? null,
       patient_dia_pagamento: patients?.dia_pagamento ?? null,
+      patient_dia_pagamento_modo: patients?.dia_pagamento_modo || 'dia_fixo',
       patient_tipo_cobranca: patients?.tipo_cobranca || 'mensal',
     };
   });
@@ -1989,7 +1998,7 @@ export async function getSlotsOcupados() {
   // combinado.
   const { data: gruposRaw, error: errGrupos } = await supabase
     .from('availability_slots')
-    .select('*, slot_participantes(patient_id, valor_sessao, tipo_cobranca, patients(nome, preco_sessao, preco_moeda, dia_pagamento, data_paralizacao, tipo_cobranca))')
+    .select('*, slot_participantes(patient_id, valor_sessao, tipo_cobranca, patients(nome, preco_sessao, preco_moeda, dia_pagamento, dia_pagamento_modo, data_paralizacao, tipo_cobranca))')
     .in('tipo', ['sessao_grupo', 'supervisao_grupo']);
   if (errGrupos) throw errGrupos;
 
@@ -2012,6 +2021,7 @@ export async function getSlotsOcupados() {
         patient_preco: temValorDoGrupo ? sp.valor_sessao : (p.preco_sessao ?? null),
         patient_preco_moeda: temValorDoGrupo ? 'BRL' : (p.preco_moeda ?? null),
         patient_dia_pagamento: p.dia_pagamento ?? null,
+        patient_dia_pagamento_modo: p.dia_pagamento_modo || 'dia_fixo',
         patient_tipo_cobranca: sp.tipo_cobranca || p.tipo_cobranca || 'mensal',
       });
     });
@@ -2243,6 +2253,7 @@ export async function getPlanoFinanceiro(dataRef = new Date(), opcoes = {}) {
         patient_id: pid,
         nome: slot.patient_nome,
         dia_pagamento: slot.patient_dia_pagamento || null,
+        dia_pagamento_modo: slot.patient_dia_pagamento_modo || 'dia_fixo',
         tipo_cobranca: slot.patient_tipo_cobranca,
         sessoesMes: 0,
         subtotal: 0,
@@ -2276,9 +2287,12 @@ export async function getPlanoFinanceiro(dataRef = new Date(), opcoes = {}) {
 
   const itensMensal = Object.values(porPaciente).sort((a, b) => a.nome.localeCompare(b.nome));
 
+  // Último dia, dia da última sessão e quinto dia útil não guardam número
+  // em `dia_pagamento` — o dia sai do calendário/agenda —, mas entram na
+  // cobrança do mesmo jeito.
   const cronogramaRecebimentos = itensMensal
-    .filter((p) => !!p.dia_pagamento)
-    .sort((a, b) => a.dia_pagamento - b.dia_pagamento);
+    .filter((p) => !!p.dia_pagamento || modoSemDiaFixo(p.dia_pagamento_modo))
+    .sort((a, b) => (a.dia_pagamento || 0) - (b.dia_pagamento || 0));
 
   itensDiario.sort((a, b) => (a.start_time || '').localeCompare(b.start_time || ''));
   itensSemanal.sort((a, b) => {
@@ -2682,9 +2696,9 @@ export async function getRecebimentosDoMes(ano, mesIndex) {
     rows.forEach((r) => { contatos[r.id] = r; });
   }
 
-  // Cada analisante pode cobrir um mês de competência diferente (quem
-  // recebe no começo do mês cobra o mês anterior; quem recebe no fim, o
-  // corrente), então as contagens são buscadas por mês, não uma vez só.
+  // Cada analisante poderia cobrir um mês de competência diferente
+  // (conforme o modo do dia de pagamento), então as contagens são buscadas
+  // por mês, não uma vez só.
   // Quem paga por sessão entra só na lista de baixo, mesmo que a ficha
   // ainda guarde um "dia de pagamento" de quando pagava por mês. Antes
   // aparecia duas vezes (na Cobrança e no Fiscal), uma delas com R$ 0,00.
@@ -2711,7 +2725,7 @@ export async function getRecebimentosDoMes(ano, mesIndex) {
   const contagensPorMes = {};
   // Sessões futuras de horário fixo que ainda não viraram compromisso, por
   // mês de competência — só existem quando o mês cobrado ainda não acabou
-  // (quem recebe no último dia ou na última sessão cobra o mês corrente).
+  // (ao olhar um mês futuro, cuja competência é o mês corrente).
   const futurasPorMes = {};
   await Promise.all([...mesesNecessarios.values()].map(async ({ ano: a, mes: m, ids }) => {
     const [contagem, futuras] = await Promise.all([
@@ -2745,11 +2759,15 @@ export async function getRecebimentosDoMes(ano, mesIndex) {
       tipo_emissao_fiscal: contato.tipo_emissao_fiscal || 'recibo',
       fiscal_frequencia_automatica: contato.fiscal_frequencia_automatica || null,
       dia_pagamento_modo: modo,
-      dia_pagamento: diaDeVencimento(ano, mesIndex, {
+      // Quem paga no fim do mês das sessões aparece no dia 1 do mês em
+      // que é contabilizado (ver diaNaCobranca); `pagoNoFimDoMes` deixa a
+      // tela dizer isso.
+      dia_pagamento: diaNaCobranca(ano, mesIndex, {
         diaPagamento: item.dia_pagamento,
         diaPagamentoModo: modo,
         dataUltimaSessao: contagem.ultimaSessao,
       }),
+      pagoNoFimDoMes: pagaNoFimDoMes(modo),
       // Mês cujas sessões estão sendo cobradas — a tela mostra isso, pra
       // ninguém precisar deduzir de cabeça.
       competenciaAno: competencia.ano,

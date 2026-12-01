@@ -116,7 +116,12 @@ function descricaoLinha(item, diaEfetivo) {
     const competencia = item.competenciaMes != null
       ? ` · sessões de ${MESES_LABEL[item.competenciaMes]}`
       : '';
-    const base = item.recebido ? 'Recebido' : `Previsto dia ${diaEfetivo}`;
+    // Quem paga no fim do mês das sessões já pagou (ou devia ter pagado)
+    // lá; aqui é só onde o valor é contabilizado.
+    const quando = item.pagoNoFimDoMes && item.competenciaMes != null
+      ? `Pago no fim de ${MESES_LABEL[item.competenciaMes].toLowerCase()}`
+      : `Previsto dia ${diaEfetivo}`;
+    const base = item.recebido ? 'Recebido' : quando;
     return `${base} · ${formatarMoeda(item.valorPrevisto)}${competencia}`;
   }
   if (!item.sessoesCobraveis) return 'Nenhuma sessão cobrável neste mês';

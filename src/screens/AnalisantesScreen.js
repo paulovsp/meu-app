@@ -10,6 +10,7 @@ import {
   listarPacientes, deletarPaciente, getModalidadesPorPaciente, contarDadosDoPaciente,
 } from '../services/database';
 import { mensagemDeErro } from '../services/erros';
+import { filtrarClientes, normalizarBusca } from '../services/filtroClientes';
 import { calcularAnosEMeses, formatarAnosEMeses } from '../services/validacao';
 import MenuLateral from '../components/MenuLateral';
 import CabecalhoTela from '../components/CabecalhoTela';
@@ -44,11 +45,19 @@ export default function AnalisantesScreen() {
     if (p) setAba(p.eh_analisante === false && p.eh_supervisionando ? 'supervisionandos' : 'analisantes');
   }, [pedidoSelecao, pacientes]);
 
-  const termo = busca.trim().toLocaleLowerCase('pt-BR');
-  const listaFiltrada = pacientes.filter((p) =>
-    (aba === 'analisantes' ? p.eh_analisante !== false : p.eh_supervisionando === true)
-    && (!termo || (p.nome || '').toLocaleLowerCase('pt-BR').includes(termo))
-  );
+  // A busca vale para as duas abas: o que se digita continua ao trocar de
+  // aba, e cada aba mostra quantos nomes combinam.
+  const buscando = normalizarBusca(busca) !== '';
+  const encontrados = filtrarClientes(pacientes, busca);
+  const daAba = (lista, qual) => lista.filter((p) =>
+    (qual === 'analisantes' ? p.eh_analisante !== false : p.eh_supervisionando === true));
+  const listaFiltrada = daAba(encontrados, aba);
+  const outraAba = aba === 'analisantes' ? 'supervisionandos' : 'analisantes';
+  const naOutraAba = buscando ? daAba(encontrados, outraAba).length : 0;
+  const rotuloAba = (qual, titulo) => {
+    if (buscando) return `${titulo} (${daAba(encontrados, qual).length})`;
+    return COMPUTADOR ? `${titulo} (${daAba(pacientes, qual).length})` : titulo;
+  };
   const selecionado = COMPUTADOR
     ? (listaFiltrada.find((p) => p.id === selecionadoId) || listaFiltrada[0] || null)
     : null;
@@ -296,36 +305,69 @@ export default function AnalisantesScreen() {
 
       <View style={COMPUTADOR ? styles.divisao : { flex: 1 }}>
       <View style={COMPUTADOR ? styles.colunaLista : { flex: 1 }}>
-      {COMPUTADOR ? (
-        <View style={styles.buscaWrap}>
+      <View style={styles.buscaWrap}>
+        <View style={styles.buscaCaixa}>
+          <Ionicons name="search-outline" size={18} color="#8C857B" />
           <TextInput
             value={busca}
             onChangeText={setBusca}
-            placeholder="Buscar por nome"
+            placeholder="Buscar por nome, e-mail ou telefone"
             placeholderTextColor="#8C857B"
             style={styles.busca}
             accessibilityLabel="Buscar cliente"
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            clearButtonMode="never"
           />
+          {busca ? (
+            <TouchableOpacity
+              onPress={() => setBusca('')}
+              style={styles.buscaLimpar}
+              accessibilityLabel="Limpar busca"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Ionicons name="close-circle" size={18} color="#A9A299" />
+            </TouchableOpacity>
+          ) : null}
         </View>
-      ) : null}
+      </View>
       <View style={styles.abas}>
         <TouchableOpacity
           style={[styles.abaBtn, aba === 'analisantes' && styles.abaBtnAtiva]}
           onPress={() => setAba('analisantes')}
         >
-          <Text style={[styles.abaBtnText, aba === 'analisantes' && styles.abaBtnTextAtiva]}>{COMPUTADOR ? `Analisantes (${pacientes.filter((p) => p.eh_analisante !== false).length})` : 'Analisantes'}</Text>
+          <Text style={[styles.abaBtnText, aba === 'analisantes' && styles.abaBtnTextAtiva]}>{rotuloAba('analisantes', 'Analisantes')}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.abaBtn, aba === 'supervisionandos' && styles.abaBtnAtiva]}
           onPress={() => setAba('supervisionandos')}
         >
-          <Text style={[styles.abaBtnText, aba === 'supervisionandos' && styles.abaBtnTextAtiva]}>{COMPUTADOR ? `Supervisionandos (${pacientes.filter((p) => p.eh_supervisionando === true).length})` : 'Supervisionandos'}</Text>
+          <Text style={[styles.abaBtnText, aba === 'supervisionandos' && styles.abaBtnTextAtiva]}>{rotuloAba('supervisionandos', 'Supervisionandos')}</Text>
         </TouchableOpacity>
       </View>
 
       {carregando ? (
         <View style={styles.empty}>
           <ActivityIndicator size="large" color="#497363" />
+        </View>
+      ) : listaFiltrada.length === 0 && buscando ? (
+        <View style={styles.empty}>
+          <Ionicons name="search-outline" size={32} color="#A8CBBA" style={styles.emptyIcon} />
+          <Text style={[styles.emptyText, { textAlign: 'center' }]}>
+            {`Nenhum ${aba === 'analisantes' ? 'analisante' : 'supervisionando'} encontrado para “${busca.trim()}”`}
+          </Text>
+          {naOutraAba > 0 ? (
+            <TouchableOpacity style={styles.emptyBtn} onPress={() => setAba(outraAba)}>
+              <Text style={styles.emptyBtnText}>
+                {`Ver ${naOutraAba} em ${outraAba === 'analisantes' ? 'Analisantes' : 'Supervisionandos'}`}
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity onPress={() => setBusca('')}>
+              <Text style={styles.limparLink}>Limpar a busca</Text>
+            </TouchableOpacity>
+          )}
         </View>
       ) : listaFiltrada.length === 0 ? (
         <View style={styles.empty}>
@@ -344,6 +386,8 @@ export default function AnalisantesScreen() {
           data={listaFiltrada}
           keyExtractor={(item) => item.id.toString()}
           renderItem={COMPUTADOR ? renderItemComputador : renderItem}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={[styles.list, COMPUTADOR && styles.listComputador, { paddingBottom: insets.bottom + 16 }]}
         />
       )}
@@ -385,10 +429,17 @@ const styles = StyleSheet.create({
   colunaLista: { width: 340, borderRightWidth: 1, borderRightColor: '#EAE5DC', backgroundColor: '#FDFCFA' },
   colunaFicha: { flex: 1, minWidth: 0 },
   buscaWrap: { paddingHorizontal: 16, paddingTop: 12, backgroundColor: '#FDFCFA' },
-  busca: {
-    height: 38, borderWidth: 1, borderColor: '#DDD6CA', borderRadius: 8, paddingHorizontal: 12,
-    backgroundColor: '#FFFFFF', fontSize: 14, color: '#302C28',
+  buscaCaixa: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    height: COMPUTADOR ? 38 : 44, borderWidth: 1, borderColor: '#DDD6CA', borderRadius: COMPUTADOR ? 8 : 22,
+    paddingHorizontal: 12, backgroundColor: '#FFFFFF',
   },
+  busca: {
+    flex: 1, height: '100%', fontSize: COMPUTADOR ? 14 : 15, color: '#302C28', paddingVertical: 0,
+    ...(COMPUTADOR ? { outlineStyle: 'none' } : null),
+  },
+  buscaLimpar: { padding: 2 },
+  limparLink: { fontSize: 15, color: '#497363', fontWeight: '500', textDecorationLine: 'underline' },
   listComputador: { padding: 8, gap: 2 },
   cardComputador: {
     shadowOpacity: 0, elevation: 0, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10,

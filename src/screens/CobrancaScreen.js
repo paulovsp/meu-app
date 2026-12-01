@@ -2,7 +2,6 @@ import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { Calendar } from 'react-native-calendars';
 import { Ionicons } from '@expo/vector-icons';
 import ComprovantesWhatsapp from '../components/ComprovantesWhatsapp';
 import { cruzarComprovantesComRecebimentos } from '../services/comprovantes';
@@ -32,13 +31,6 @@ const MESES_LABEL = [
 
 function diasNoMes(ano, mesIndex) {
   return new Date(ano, mesIndex + 1, 0).getDate();
-}
-
-function toISODia(ano, mesIndex, dia) {
-  const diaClamped = Math.min(dia, diasNoMes(ano, mesIndex));
-  const mm = String(mesIndex + 1).padStart(2, '0');
-  const dd = String(diaClamped).padStart(2, '0');
-  return `${ano}-${mm}-${dd}`;
 }
 
 // Quantos dias se passaram desde o dia de pagamento (negativo = ainda não
@@ -199,7 +191,6 @@ export default function CobrancaScreen() {
   const hoje = new Date();
   const [refDate, setRefDate] = useState(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
   const [recebimentos, setRecebimentos] = useState([]);
-  const [diaSelecionado, setDiaSelecionado] = useState(null);
   const [atualizandoId, setAtualizandoId] = useState(null);
   const [profissional, setProfissional] = useState(null);
   const [carregando, setCarregando] = useState(true);
@@ -251,9 +242,8 @@ export default function CobrancaScreen() {
   // consultas ao Supabase à toa.
   useFocusEffect(useCallback(() => { carregar(); }, [carregar]));
 
-  function onMonthChange(m) {
-    setRefDate(new Date(m.year, m.month - 1, 1));
-    setDiaSelecionado(null);
+  function mudarMes(delta) {
+    setRefDate(new Date(ano, mesIndex + delta, 1));
   }
 
   async function alternarRecebido(item) {
@@ -338,26 +328,8 @@ export default function CobrancaScreen() {
 
   // Cobrança "por sessão" não tem dia_pagamento — confirmada sessão a
   // sessão no Detalhe do Compromisso — então entra num resumo à parte,
-  // sem toggle manual nem marcação no calendário.
+  // sem toggle manual.
   const recebimentosMensal = recebimentos.filter((r) => r.tipo_cobranca !== 'por_sessao');
-
-  // ── Marcações do calendário: um ponto por dia com recebimento previsto ──
-  const markedDates = {};
-  recebimentosMensal.forEach((r) => {
-    const iso = toISODia(ano, mesIndex, r.dia_pagamento);
-    const jaPendente = markedDates[iso]?.dotColor === '#7D6540';
-    markedDates[iso] = {
-      marked: true,
-      dotColor: (jaPendente || !r.recebido) ? '#7D6540' : '#44745B',
-    };
-  });
-  if (diaSelecionado) {
-    markedDates[diaSelecionado] = {
-      ...(markedDates[diaSelecionado] || {}),
-      selected: true,
-      selectedColor: '#497363',
-    };
-  }
 
   // ── Alerta de hoje ──
   const ehMesAtual = ano === hoje.getFullYear() && mesIndex === hoje.getMonth();
@@ -370,16 +342,10 @@ export default function CobrancaScreen() {
   // é, quanto foi lido, quanto era previsto, e se aquele mês já foi quitado.
   const comprovantesCruzados = cruzarComprovantesComRecebimentos(comprovantes, recebimentos);
 
-  // Uma lista só. O filtro por dia continua valendo apenas pra cobrança
-  // mensal (é ela que tem dia no calendário); ver o mês inteiro mostra as
-  // duas modalidades juntas, ordenadas por nome.
-  const listaDoDia = diaSelecionado
-    ? recebimentosMensal.filter((r) => toISODia(ano, mesIndex, r.dia_pagamento) === diaSelecionado)
-    : recebimentos;
-
-  const tituloLista = diaSelecionado
-    ? `Recebimentos em ${diaSelecionado.split('-').reverse().join('/')}`
-    : `Recebimentos previstos em ${MESES_LABEL[mesIndex]}`;
+  // Uma lista só, as duas modalidades juntas, ordenadas por nome. O
+  // calendário que ficava acima dela saiu (01/12/2026, pedido do Paulo):
+  // a lista com os nomes é o que importa e agora abre a tela.
+  const tituloLista = `Recebimentos previstos em ${MESES_LABEL[mesIndex]}`;
 
   return (
     <SafeAreaView style={s.container} edges={['bottom']}>
@@ -393,6 +359,16 @@ export default function CobrancaScreen() {
         )}
       />
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
+        <View style={s.mesRow}>
+          <TouchableOpacity onPress={() => mudarMes(-1)} style={s.mesBtn} accessibilityLabel="Mês anterior">
+            <Ionicons name="chevron-back" size={24} color="#497363" />
+          </TouchableOpacity>
+          <Text style={s.mesLabel}>{MESES_LABEL[mesIndex]} {ano}</Text>
+          <TouchableOpacity onPress={() => mudarMes(1)} style={s.mesBtn} accessibilityLabel="Próximo mês">
+            <Ionicons name="chevron-forward" size={24} color="#497363" />
+          </TouchableOpacity>
+        </View>
+
         {pendentesHoje.length > 0 && (
           <View style={s.alerta}>
             <Ionicons name="alert-circle" size={20} color="#7D6540" />
@@ -411,48 +387,19 @@ export default function CobrancaScreen() {
           onIgnorar={ignorarComprovante}
         />
 
-        <View style={s.calendarioCard}>
-          <Calendar
-            current={toISODia(ano, mesIndex, 1)}
-            onMonthChange={onMonthChange}
-            enableSwipeMonths
-            onDayPress={(day) => setDiaSelecionado(
-              day.dateString === diaSelecionado ? null : day.dateString
-            )}
-            markedDates={markedDates}
-            theme={{
-              todayTextColor: '#497363',
-              arrowColor: '#497363',
-              selectedDayBackgroundColor: '#497363',
-              dotColor: '#7D6540',
-            }}
-          />
-        </View>
-
         <View style={s.secao}>
           <View style={s.secaoTituloRow}>
             <Text style={s.secaoTitulo}>{tituloLista}</Text>
-            {diaSelecionado && (
-              <TouchableOpacity onPress={() => setDiaSelecionado(null)}>
-                <Text style={s.limparFiltro}>Ver mês inteiro</Text>
-              </TouchableOpacity>
-            )}
           </View>
 
           {carregando ? (
             <View style={s.carregandoWrap}>
               <ActivityIndicator size="large" color="#497363" />
             </View>
-          ) : listaDoDia.length === 0 ? (
-            <Vazio
-              texto={
-                diaSelecionado
-                  ? 'Nenhum recebimento previsto neste dia.'
-                  : 'Nenhum analisante com dia de pagamento definido.\nAdicione o "Dia de pagamento" na ficha de cada analisante.'
-              }
-            />
+          ) : recebimentos.length === 0 ? (
+            <Vazio texto={'Nenhum analisante com dia de pagamento definido.\nAdicione o "Dia de pagamento" na ficha de cada analisante.'} />
           ) : (
-            listaDoDia.map((item) => (
+            recebimentos.map((item) => (
               <LinhaRecebimento
                 key={item.patient_id}
                 item={item}
@@ -505,13 +452,9 @@ const s = StyleSheet.create({
   },
   alertaTexto: { flex: 1, fontSize: 13, color: '#6B5A3A', lineHeight: 18 },
 
-  calendarioCard: {
-    backgroundColor: '#FDFCFA',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#EAE5DC',
-    overflow: 'hidden',
-  },
+  mesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  mesBtn: { padding: 6 },
+  mesLabel: { fontSize: 18, fontWeight: '600', color: '#302C28', minWidth: 160, textAlign: 'center', lineHeight: 25 },
 
   secao: {
     backgroundColor: '#FDFCFA',
@@ -527,13 +470,12 @@ const s = StyleSheet.create({
     marginBottom: 6,
   },
   secaoTitulo: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#8C857B',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#4E4941',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  limparFiltro: { fontSize: 12, fontWeight: '500', color: '#497363', lineHeight: 17 },
 
   linha: {
     flexDirection: 'row',
@@ -554,8 +496,8 @@ const s = StyleSheet.create({
   },
   checkBtn: { padding: 2 },
   linhaInfo: { flex: 1 },
-  linhaNome: { fontSize: 14, fontWeight: '500', color: '#302C28', lineHeight: 20 },
-  linhaSub: { fontSize: 12, color: '#8C857B', marginTop: 2, lineHeight: 17 },
+  linhaNome: { fontSize: 16, fontWeight: '600', color: '#302C28', lineHeight: 22 },
+  linhaSub: { fontSize: 13, color: '#4E4941', marginTop: 2, lineHeight: 18 },
   linhaAcoes: { flexDirection: 'row', gap: 4 },
   acaoBtn: {
     width: 34, height: 34, borderRadius: 10,

@@ -279,7 +279,9 @@ export default function FinanceiroScreen() {
                 rotulo="Recebido"
                 valor={recebimentos ? formatarMoeda(recebido) : '…'}
                 detalhe={previsto > 0 ? `${pct}% do previsto` : null}
-                cor={semantica.sucesso.tinta}
+                // Mesmo destaque do celular: verde vivo com texto quase preto.
+                cor="#06301A"
+                fundo={{ veu: '#2FD07A', borda: '#25B868' }}
               />
               <Numero
                 icone="hourglass-outline"

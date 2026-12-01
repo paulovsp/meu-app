@@ -24,8 +24,8 @@ export function labelCategoria(valor) {
  *  de ler, lança as cópias das despesas recorrentes que faltam (ver
  *  garantirRecorrencias) — assim Saídas, Início e Financeiro já contam o
  *  aluguel de dezembro sem ninguém precisar lançar de novo. */
-export async function listarDespesas(ano, mes) {
-  await garantirRecorrencias();
+export async function listarDespesas(ano, mes, hoje = new Date()) {
+  await garantirRecorrencias(hoje);
   const inicio = `${ano}-${String(mes).padStart(2, '0')}-01`;
   const fimData = new Date(ano, mes, 0).getDate();
   const fim = `${ano}-${String(mes).padStart(2, '0')}-${String(fimData).padStart(2, '0')}`;
@@ -36,6 +36,19 @@ export async function listarDespesas(ano, mes) {
     .lte('data', fim)
     .order('data', { ascending: false });
   if (error) throw error;
+
+  // Mês que ainda não chegou: as recorrentes aparecem como "previstas"
+  // (não gravadas). Viram despesa de verdade quando o mês chegar.
+  const chave = `${ano}-${String(mes).padStart(2, '0')}`;
+  if (chave > chaveDoMes(hoje)) {
+    try {
+      const series = await lerSeries(fimDoMesDe(chaveDoMes(hoje)));
+      const previstas = preverRecorrencias(series, data || [], chave);
+      return [...(data || []), ...previstas].sort((a, b) => String(b.data).localeCompare(String(a.data)));
+    } catch (err) {
+      console.warn('[despesas] previsão não montada:', err?.message || err);
+    }
+  }
   return data;
 }
 
@@ -49,8 +62,25 @@ export async function listarDespesas(ano, mes) {
 //   • desmarcou "recorrente" na de dezembro? Para de repetir depois dela;
 //   • apagou só a de dezembro? Janeiro volta normalmente (`repetida_ate`
 //     lembra que dezembro já foi feito, então ela não reaparece).
-// Se o mês já tem uma despesa com a mesma categoria e descrição (alguém
-// lançou à mão enquanto a recorrência não funcionava), não duplica.
+// Se o mês já tem uma despesa com a mesma descrição (alguém lançou à mão
+// enquanto a recorrência não funcionava), não duplica.
+//
+// Meses passados NUNCA são preenchidos: a primeira cópia possível é de
+// dezembro/2026 (quando a recorrência passou a funcionar), e só seguem
+// as séries vivas em novembro/2026 ou depois. Sem isso, despesas marcadas
+// como recorrentes lá em setembro — esquecidas, porque a marca não fazia
+// nada — voltaram em outubro, novembro e dezembro (01/12/2026, conta do
+// Paulo).
+export const PRIMEIRO_MES_DE_COPIA = '2026-12';
+const SERIE_VIVA_DESDE = '2026-11';
+
+function chaveDoMes(data) {
+  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function fimDoMesDe(chave) {
+  return dataNoMes(chave, 31);
+}
 
 function chaveMes(dataISO) {
   return String(dataISO || '').slice(0, 7); // 'AAAA-MM'
@@ -89,7 +119,7 @@ export function planejarRecorrencias(series, existentes, ateChave) {
     grupos.get(id).push(d);
   }
   const jaLancadas = new Set(
-    (existentes || []).map((d) => `${chaveMes(d.data)}|${d.categoria}|${normalizar(d.descricao)}`),
+    (existentes || []).map((d) => `${chaveMes(d.data)}|${normalizar(d.descricao)}`),
   );
 
   const novas = [];
@@ -98,6 +128,7 @@ export function planejarRecorrencias(series, existentes, ateChave) {
     linhas.sort((a, b) => String(a.data).localeCompare(String(b.data)));
     const ultima = linhas[linhas.length - 1];
     if (!ultima.recorrente) continue;
+    if (chaveMes(ultima.data) < SERIE_VIVA_DESDE) continue; // esquecida lá atrás
     let feitoAte = chaveMes(ultima.data);
     for (const l of linhas) {
       const r = chaveMes(l.repetida_ate);
@@ -105,8 +136,10 @@ export function planejarRecorrencias(series, existentes, ateChave) {
     }
     if (feitoAte >= ateChave) continue;
     const dia = Number(String(ultima.data).slice(8, 10));
-    for (let chave = proximoMes(feitoAte); chave <= ateChave; chave = proximoMes(chave)) {
-      const assinatura = `${chave}|${ultima.categoria}|${normalizar(ultima.descricao)}`;
+    let inicio = proximoMes(feitoAte);
+    if (inicio < PRIMEIRO_MES_DE_COPIA) inicio = PRIMEIRO_MES_DE_COPIA;
+    for (let chave = inicio; chave <= ateChave; chave = proximoMes(chave)) {
+      const assinatura = `${chave}|${normalizar(ultima.descricao)}`;
       if (jaLancadas.has(assinatura)) continue;
       jaLancadas.add(assinatura);
       novas.push({
@@ -124,6 +157,19 @@ export function planejarRecorrencias(series, existentes, ateChave) {
   return { novas, marcar };
 }
 
+/**
+ * Função pura: as despesas previstas de um mês que ainda não chegou —
+ * uma por série viva, a partir da última despesa dela. Não são gravadas;
+ * vêm marcadas com `previsto: true` (a tela não deixa editar nem apagar).
+ * `doMes` são as despesas já lançadas naquele mês (não repete descrição).
+ */
+export function preverRecorrencias(series, doMes, chave) {
+  const { novas } = planejarRecorrencias(series, doMes, chave);
+  return novas
+    .filter((n) => chaveMes(n.data) === chave)
+    .map((n) => ({ ...n, id: `previsto-${n.serie_id}`, previsto: true }));
+}
+
 // Uma rodada por vez (Início, Financeiro e Saídas pedem juntos ao abrir),
 // e no máximo uma por mês enquanto o app está aberto — a não ser que uma
 // despesa seja lançada, editada ou apagada, o que pede uma nova conferida.
@@ -135,7 +181,7 @@ function esquecerConferencia() {
 }
 
 export async function garantirRecorrencias(hoje = new Date()) {
-  const ateChave = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+  const ateChave = chaveDoMes(hoje);
   if (conferidoAte === ateChave) return;
   if (rodadaEmCurso) return rodadaEmCurso;
   rodadaEmCurso = (async () => {
@@ -153,15 +199,20 @@ export async function garantirRecorrencias(hoje = new Date()) {
   return rodadaEmCurso;
 }
 
-async function lancarRecorrencias(ateChave) {
-  const fimDoMes = dataNoMes(ateChave, 31);
-  const { data: series, error } = await supabase
+async function lerSeries(ateData) {
+  const { data, error } = await supabase
     .from('despesas_consultorio')
     .select('id, user_id, categoria, descricao, valor, data, recorrente, serie_id, repetida_ate, curso_id')
     .or('recorrente.eq.true,serie_id.not.is.null')
-    .lte('data', fimDoMes);
+    .lte('data', ateData);
   if (error) throw error;
-  if (!series?.length) return;
+  return data || [];
+}
+
+async function lancarRecorrencias(ateChave) {
+  const fimDoMes = fimDoMesDe(ateChave);
+  const series = await lerSeries(fimDoMes);
+  if (!series.length) return;
 
   // Primeiro passo sem olhar o que já existe, só para saber a partir de
   // que mês conferir duplicatas.

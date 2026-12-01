@@ -4,7 +4,9 @@ jest.mock('../supabase', () => ({ supabase: { auth: { getSession: jest.fn() }, f
 jest.mock('../creditosIA', () => ({ usdParaBRL: (v) => v * 5 }));
 
 const { supabase } = require('../supabase');
-const { planejarRecorrencias, garantirRecorrencias, ehRecorrente, editarDespesa } = require('../despesas');
+const {
+  planejarRecorrencias, preverRecorrencias, garantirRecorrencias, ehRecorrente, editarDespesa,
+} = require('../despesas');
 
 const aluguel = {
   id: 'a1', user_id: 'u1', categoria: 'aluguel', descricao: 'Aluguel da sala', valor: 1500,
@@ -21,9 +23,27 @@ describe('planejarRecorrencias', () => {
     expect(marcar).toEqual([{ serieId: 'a1', repetidaAte: '2026-12-01' }]);
   });
 
-  it('preenche todos os meses que faltam até o mês de hoje', () => {
-    const { novas } = planejarRecorrencias([{ ...aluguel, data: '2026-09-05' }], [], '2026-12');
-    expect(novas.map((n) => n.data)).toEqual(['2026-10-05', '2026-11-05', '2026-12-05']);
+  it('preenche os meses que faltam até o mês de hoje (app fechado por meses)', () => {
+    const { novas } = planejarRecorrencias([{ ...aluguel, data: '2027-01-05' }], [], '2027-04');
+    expect(novas.map((n) => n.data)).toEqual(['2027-02-05', '2027-03-05', '2027-04-05']);
+  });
+
+  it('nunca preenche meses anteriores a dezembro/2026', () => {
+    const { novas } = planejarRecorrencias([{ ...aluguel, data: '2026-11-05' }], [], '2027-01');
+    expect(novas.map((n) => n.data)).toEqual(['2026-12-05', '2027-01-05']);
+  });
+
+  it('recorrente esquecida lá atrás (setembro) não volta: o caso do Paulo', () => {
+    const setembro = { ...aluguel, id: 's1', data: '2026-09-28', descricao: 'Aluguel', valor: 4000 };
+    const outubro = { ...aluguel, id: 's2', data: '2026-10-24', descricao: 'Escola da Ana', valor: 3400 };
+    const { novas, marcar } = planejarRecorrencias([setembro, outubro], [], '2026-12');
+    expect(novas).toEqual([]);
+    expect(marcar).toEqual([]);
+  });
+
+  it('não duplica mesmo com categoria diferente (mesma descrição)', () => {
+    const lancada = { categoria: 'contas', descricao: 'Aluguel da sala', data: '2026-12-01' };
+    expect(planejarRecorrencias([aluguel], [lancada], '2026-12').novas).toEqual([]);
   });
 
   it('atravessa a virada do ano', () => {
@@ -80,6 +100,22 @@ describe('planejarRecorrencias', () => {
     const luz = { ...aluguel, id: 'l1', categoria: 'contas', descricao: 'Luz', valor: 200, data: '2026-11-20' };
     const { novas } = planejarRecorrencias([aluguel, luz], [], '2026-12');
     expect(novas.map((n) => `${n.serie_id}:${n.data}`).sort()).toEqual(['a1:2026-12-05', 'l1:2026-12-20']);
+  });
+});
+
+describe('preverRecorrencias', () => {
+  it('janeiro (ainda não chegou) mostra as recorrentes de dezembro como previstas', () => {
+    const dez = { ...aluguel, id: 'a2', serie_id: 'a1', data: '2026-12-05', valor: 1600 };
+    const previstas = preverRecorrencias([aluguel, dez], [], '2027-02');
+    expect(previstas).toEqual([expect.objectContaining({
+      id: 'previsto-a1', previsto: true, data: '2027-02-05', valor: 1600, descricao: 'Aluguel da sala',
+    })]);
+  });
+
+  it('não prevê o que já foi lançado no mês, nem série parada', () => {
+    const lancada = { categoria: 'aluguel', descricao: 'Aluguel da sala', data: '2027-01-02' };
+    expect(preverRecorrencias([aluguel], [lancada], '2027-01')).toEqual([]);
+    expect(preverRecorrencias([{ ...aluguel, recorrente: false }], [], '2027-01')).toEqual([]);
   });
 });
 

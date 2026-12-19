@@ -23,7 +23,7 @@ import { temArquivo, VERSAO_COMPLETA, MENSAGEM_SO_NA_VERSAO_COMPLETA } from '../
 import { assinaturaEstaAtiva, MENSAGEM_ASSINATURA_INATIVA } from '../services/assinatura';
 import { papel, tinta, salvia } from '../theme';
 import { LARGURA_MAXIMA_WEB, LARGURA_MENU_WEB, estilosSemEscala } from './larguraMaxima';
-import { podeInstalar, aoMudarConvite, instalar } from './instalarNoComputador';
+import { podeInstalar, aoMudarConvite, instalar, rotuloInstalar } from './instalarNoComputador';
 import { voltarRegistrado, tituloRegistrado, aoMudarRegistro } from './voltarDaTela';
 
 const TOPO = [
@@ -293,7 +293,7 @@ export default function CascaComputador({ children }) {
               style={({ hovered }) => [s.instalar, hovered && s.instalarHover]}
             >
               <Ionicons name="download-outline" size={16} color={salvia.funda} />
-              <Text style={s.instalarTxt}>Instalar no computador</Text>
+              <Text style={s.instalarTxt}>{rotuloInstalar()}</Text>
             </Pressable>
           ) : null}
           <Pressable

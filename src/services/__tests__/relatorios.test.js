@@ -173,3 +173,27 @@ describe('resumo geral do caso — combina sessões e registros sem truncar cont
     expect(mensagemUsuario.content).not.toContain('Paralização em —');
   });
 });
+
+describe('resposta vazia da IA — relatórios saindo em branco (dez/2026)', () => {
+  beforeEach(() => {
+    getRecords.mockResolvedValue([
+      { date: '2026-12-01', type: 'registro', title: 'Sessão', content: '<p>Material.</p>' },
+    ]);
+    getHistoricoParalizacoes.mockResolvedValue([]);
+    mockInsertRelatorios();
+  });
+
+  it.each([[''], ['   \n  '], [undefined]])('não arquiva relatório quando a resposta é %p', async (resposta) => {
+    supabase.functions.invoke.mockResolvedValue({ data: { resposta, custo: 0 }, error: null });
+
+    await expect(gerarRelatorio(paciente, 'resumo_geral')).rejects.toThrow(/não devolveu texto/);
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+
+  it('arquiva normalmente quando a resposta tem texto', async () => {
+    supabase.functions.invoke.mockResolvedValue({ data: { resposta: '  Resumo do caso.  ', custo: 0.01 }, error: null });
+
+    const relatorio = await gerarRelatorio(paciente, 'resumo_geral');
+    expect(relatorio.conteudo).toBe('Resumo do caso.');
+  });
+});

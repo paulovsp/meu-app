@@ -277,7 +277,13 @@ export default function RelatoriosScreen() {
             </Pressable>
           </View>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20 }}>
-            <Text style={s.leitorTexto} selectable>{aberto.conteudo}</Text>
+            {String(aberto.conteudo || '').trim() ? (
+              <Text style={s.leitorTexto} selectable>{aberto.conteudo}</Text>
+            ) : (
+              <Text style={[s.leitorTexto, { fontStyle: 'italic', color: tinta.t500 }]}>
+                Este relatório veio em branco por uma falha da IA. Pode apagá-lo e gerar de novo.
+              </Text>
+            )}
           </ScrollView>
           <View style={s.leitorRodape}>
             <Botao icone={copiado ? 'checkmark' : 'copy-outline'} texto={copiado ? 'Copiado' : 'Copiar texto'} onPress={() => copiar(aberto)} />

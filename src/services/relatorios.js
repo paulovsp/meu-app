@@ -381,8 +381,13 @@ export async function gerarRelatorio(paciente, tipo, parametros = {}) {
       }
       throw erroFinal;
     }
-    conteudo = data?.resposta || '';
+    conteudo = String(data?.resposta || '').trim();
     custo = data?.custo || 0;
+    // Nunca arquiva relatório em branco: antes, uma resposta vazia da IA
+    // virava um relatório vazio na lista, como se tivesse dado certo.
+    if (!conteudo) {
+      throw new Error('A IA não devolveu texto desta vez. Nada foi cobrado. Tente gerar de novo em instantes.');
+    }
   }
 
   const { data: salvo, error: erroSalvar } = await supabase

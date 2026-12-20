@@ -10,7 +10,7 @@ import { precosAtuais } from '../_shared/precificacaoDeepSeek.ts';
 import { MULTIPLICADOR_COBRANCA_USUARIO } from '../_shared/margemCobranca.ts';
 import { ajustarCreditoIA } from '../_shared/creditoIA.ts';
 import { ehContaDemonstracao, respostaDemonstracao } from '../_shared/contaDemonstracao.ts';
-import { servir } from '../_shared/registrarEvento.ts';
+import { servir, registrarEvento } from '../_shared/registrarEvento.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -18,7 +18,10 @@ const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const DEEPSEEK_API_KEY = Deno.env.get('DEEPSEEK_API_KEY')!;
 
 const DEEPSEEK_URL = 'https://api.deepseek.com/chat/completions';
-const DEEPSEEK_MODEL = 'deepseek-v4-flash';
+// `deepseek-v4-flash` virou nome antigo: a DeepSeek aposentou o modelo e
+// passou a atender esse nome com o DeepSeek-V4.1-Flash (dez/2026). O nome
+// atual é `deepseek-flash` (api-docs.deepseek.com/quick_start/pricing).
+const DEEPSEEK_MODEL = 'deepseek-flash';
 
 // Tipos de chamador válidos — usados só pra rotular `uso_ia.tipo` corretamente
 // (antes hardcoded como 'relatorio' pra qualquer chamador, inclusive a Busca
@@ -110,6 +113,13 @@ Deno.serve(servir('ia-busca', async (req) => {
       body: JSON.stringify({
         model: DEEPSEEK_MODEL,
         messages: mensagens,
+        // O modo "pensando" vem LIGADO por padrão nos modelos atuais da
+        // DeepSeek. Ligado, o modelo gasta o teto de saída raciocinando
+        // escondido antes de escrever — num caso inteiro, o teto acabava
+        // antes da resposta e o relatório voltava em branco (dez/2026,
+        // "Resumo geral do caso" saindo vazio). Desligado, todo o teto vai
+        // para o texto que a pessoa lê.
+        thinking: { type: 'disabled' },
         temperature: 0.4,
         max_tokens: maxTokensReq,
       }),
@@ -121,7 +131,23 @@ Deno.serve(servir('ia-busca', async (req) => {
     }
 
     const data = await resp.json();
-    const resposta = data?.choices?.[0]?.message?.content || '';
+    const escolha = data?.choices?.[0];
+    const resposta = String(escolha?.message?.content || '').trim();
+
+    // Resposta vazia nunca vira relatório nem é cobrada: antes, o app
+    // arquivava um relatório em branco e descontava o crédito do mesmo jeito.
+    if (!resposta) {
+      await registrarEvento('ia-busca', 'aviso', 'IA devolveu resposta vazia', {
+        tipo: tipoUso,
+        modelo: DEEPSEEK_MODEL,
+        finish_reason: escolha?.finish_reason ?? null,
+        uso: data?.usage ?? null,
+      });
+      return json({
+        error: 'A IA não devolveu texto desta vez. Nada foi cobrado. Tente gerar de novo em instantes.',
+        respostaVazia: true,
+      }, 502);
+    }
 
     const usage = data?.usage || {};
     const cacheHit = Number(usage.prompt_cache_hit_tokens) || 0;

@@ -18,7 +18,15 @@ export const CREDITO_MENSAL_BRL: Record<string, number> = {
 // Cotação de referência FIXA. O saldo interno é em dólar; o brinde é
 // anunciado em real. Não busca cotação ao vivo de propósito: o valor
 // prometido na página de vendas não pode variar com o câmbio do dia.
-export const TAXA_REFERENCIA_USD_BRL = 5.08;
+//
+// Atualizada pela Tesouraria mensal quando a PTAX de venda do BCB se
+// afasta mais de 8% deste número (ver operacao/tesouraria/). Valor
+// anterior: 5.08, desde antes de setembro/2026. Atualizado em 01/12/2026
+// com a PTAX de venda do fechamento de novembro/2026 (5,5501,
+// olinda.bcb.gov.br/olinda/servico/PTAX) — ver
+// operacao/tesouraria/2026-11.md, proposta 1, para o porquê e o impacto
+// (recarga avulsa passa a dar menos crédito US$ por real pago).
+export const TAXA_REFERENCIA_USD_BRL = 5.5501;
 
 /** Brinde mensal do plano, já convertido pro saldo interno (US$). */
 export function creditoMensalUsd(plano: string | null | undefined): number | null {

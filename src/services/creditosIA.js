@@ -6,7 +6,9 @@
 // pra exibição, não busca cotação ao vivo.
 import { supabase } from './supabase';
 
-const TAXA_REFERENCIA_USD_BRL = 5.08;
+// Mantida igual a supabase/functions/_shared/creditoDoPlano.ts — ver o
+// comentário lá para o histórico de atualização.
+const TAXA_REFERENCIA_USD_BRL = 5.5501;
 
 // Espelha CREDITO_MENSAL_BRL de supabase/functions/_shared/creditoDoPlano
 // — só pra mostrar "quanto vem na próxima renovação" sem precisar
